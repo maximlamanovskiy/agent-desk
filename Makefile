@@ -1,6 +1,6 @@
 GO ?= go
 
-.PHONY: build check check-go test dist
+.PHONY: build check check-go test dist integration terminal
 build:
 	$(GO) build -o bin/agent-desk ./cmd/agent-desk
 
@@ -8,6 +8,7 @@ test:
 	$(GO) test -vet=off ./...
 
 check: check-go
+	$(MAKE) integration
 	golangci-lint run ./...
 
 check-go:
@@ -31,3 +32,10 @@ linux-dist: linux
 		COPYFILE_DISABLE=1 tar -czf bin/$$name.tar.gz LICENSE THIRD_PARTY_NOTICES README.md .agents/plugins/marketplace.json plugins/agent-desk bin/$$name; \
 	done
 	cd bin && shasum -a 256 agent-desk-linux-*.tar.gz > SHA256SUMS
+
+integration:
+	$(GO) build -o bin/integration/agent-desk ./cmd/agent-desk
+	AGENT_DESK_TEST_BINARY="$(CURDIR)/bin/integration/agent-desk" $(GO) test -vet=off -count=1 -timeout=90s -run '^TestAssignmentAcrossRestart$$' -v ./cmd/agent-desk
+
+terminal:
+	AGENT_DESK_TEST_TERMINAL=1 $(GO) test -count=1 -timeout=90s -v ./internal/codexprobe

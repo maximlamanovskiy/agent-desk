@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: go.sum
       - name: Check formatting, vet and test
         run: make check-go
+      - name: Exercise assignments and answers across a service restart
+        run: make integration
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
         with:
           version: v2.16.0

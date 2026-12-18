@@ -32,7 +32,7 @@ func TestLocalService(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	cli, origin := connect(t, s)
+	cli, origin, _ := connect(t, s)
 	for _, section := range []string{"sessions", "questions", "assignments", "history", "settings"} {
 		resp, err := cli.Get(origin + "/v1/view/" + section)
 		if err != nil {
@@ -45,7 +45,7 @@ func TestLocalService(t *testing.T) {
 		}
 	}
 }
-func connect(t *testing.T, s socket) (*http.Client, string) {
+func connect(t *testing.T, s socket) (*http.Client, string, string) {
 	t.Helper()
 	ticket := waitForTicket(t, s)
 	jar, e := cookiejar.New(nil)
@@ -54,8 +54,7 @@ func connect(t *testing.T, s socket) (*http.Client, string) {
 	}
 	client := &http.Client{Jar: jar, Timeout: 3 * time.Second, Transport: &http.Transport{DialContext: (&net.Dialer{}).DialContext}}
 	origin := ticket["origin"].(string)
-	login(t, client, ticket)
-	return client, origin
+	return client, origin, login(t, client, ticket)
 }
 func waitForTicket(t *testing.T, s socket) contract.Result {
 	t.Helper()
@@ -74,7 +73,7 @@ func waitForTicket(t *testing.T, s socket) contract.Result {
 	}
 	return ticket
 }
-func login(t *testing.T, client *http.Client, ticket contract.Result) {
+func login(t *testing.T, client *http.Client, ticket contract.Result) string {
 	t.Helper()
 	origin := ticket["origin"].(string)
 	form := url.Values{"code": {ticket["code"].(string)}}
@@ -92,4 +91,5 @@ func login(t *testing.T, client *http.Client, ticket contract.Result) {
 	if resp.StatusCode != 204 || resp.Header.Get("X-CSRF-Token") == "" {
 		t.Fatal("local session")
 	}
+	return resp.Header.Get("X-CSRF-Token")
 }
