@@ -1,0 +1,129 @@
+package codex
+
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+
+	"agent-desk/internal/contract"
+)
+
+type tool struct {
+	Name, Op, Description, Required, Optional string
+}
+
+var tools = []tool{
+	{"receipts", "receipts", "Review delivery state by object and revision. Only received means confirmed.", "", "cursor"},
+	{"pending", "pending", "Read notifications for this thread. Follow the cursor until exhausted.", "", "cursor"},
+	{"acknowledge", "acknowledge", "Confirm processing of a specific notification.", "messageId", "requestId"},
+	{"publish_question", "publish", "Ask a non-sensitive question. Reuse keys on retry. impact is blocking, decision or later.", "topicKey questionKey text impact", "title context options recommended requestId"},
+	{"check_answers", "check_answers", "Read outstanding answers for this thread.", "", "cursor"},
+	{"acknowledge_answer", "acknowledge_answer", "Confirm an answer without closing the question.", "messageId", "questionId requestId"},
+	{"reply", "clarify", "Ask for clarification on this question.", "questionId text expectedRevision", "messageId requestId"},
+	{"resolve", "resolve", "Record an explicit decision. Supply an empty string if no limitations apply.", "questionId messageId decision limitations expectedRevision", "requestId"},
+	{"chat_answer", "chatAnswer", "Request confirmation of a direct user reply by turn ID. Never quote a reply here.", "questionId turnId expectedRevision", "requestId"},
+	{"create_assignment", "assign", "Delegate a task. Omit workerId only for an authorized launch.", "assignmentId taskId task criterion constraints", "workerId maxParallel cwd name due title requestId"},
+	{"update_assignment", "report", "Report delivered, working, blocked, question, review or cancelled. Include due with zone for next contact.", "assignmentId status note expectedRevision", "due questionId requestId"},
+	{"list_assignments", "assignments", "Read assignments and history visible to this thread.", "", "cursor"},
+	{"review_assignment", "review", "Record the review decision accepted or returned and the reason.", "assignmentId decision note expectedRevision", "requestId"},
+	{"amend_assignment", "amend", "Apply a change explicitly requested by the user. Record their instruction in note.", "assignmentId task constraints criterion note expectedRevision", "requestId"},
+	{"cancel_assignment", "cancel", "Cancel an authorized assignment and explain why.", "assignmentId note expectedRevision", "requestId"},
+	{"transfer_assignment", "transfer", "Request handover to the replacement worker.", "assignmentId workerId expectedRevision", "requestId"},
+}
+
+func catalog() []any {
+	list := make([]any, 0, len(tools))
+	for _, t := range tools {
+		props := map[string]any{}
+		for _, name := range strings.Fields(t.Required + " " + t.Optional) {
+			props[name] = schema(name)
+		}
+		spec := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
+		if t.Required != "" {
+			spec["required"] = strings.Fields(t.Required)
+		}
+		list = append(list, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": spec, "annotations": map[string]bool{"readOnlyHint": t.Required == ""}})
+	}
+	return list
+}
+
+func schema(name string) map[string]any {
+	switch name {
+	case "expectedRevision":
+		return map[string]any{"type": "integer", "minimum": 0}
+	case "maxParallel":
+		return map[string]any{"type": "integer", "minimum": 1}
+	case "options":
+		return map[string]any{"type": "array", "items": map[string]string{"type": "string"}, "minItems": 2, "maxItems": 8, "uniqueItems": true}
+	case "requestId":
+		return map[string]any{"type": "string", "format": "uuid"}
+	}
+	return map[string]any{"type": "string"}
+}
+
+func (t tool) command(actor string, args map[string]json.RawMessage) (contract.Command, error) {
+	invalid := contract.Fail("invalid_request")
+	fields := map[string]string{}
+	for _, name := range strings.Fields(t.Required + " " + t.Optional) {
+		raw, ok := args[name]
+		if !ok {
+			continue
+		}
+		v, valid := field(name, raw)
+		if !valid {
+			return contract.Command{}, invalid
+		}
+		fields[name] = v
+	}
+	if len(fields) != len(args) {
+		return contract.Command{}, invalid
+	}
+	for _, name := range strings.Fields(t.Required) {
+		if _, ok := fields[name]; !ok {
+			return contract.Command{}, invalid
+		}
+	}
+	id := fields["requestId"]
+	delete(fields, "requestId")
+	if id == "" {
+		id = key(actor, t.Op, fields)
+	}
+	return contract.Command{Actor: actor, Op: t.Op, Key: id, Fields: fields}, nil
+}
+
+func field(name string, raw json.RawMessage) (string, bool) {
+	switch name {
+	case "expectedRevision", "maxParallel":
+		n, err := strconv.Atoi(string(raw))
+		return string(raw), err == nil && (n > 0 || n == 0 && name == "expectedRevision")
+	case "options":
+		return string(raw), validOptions(raw)
+	}
+	return textValue(name, raw)
+}
+
+func textValue(name string, raw json.RawMessage) (string, bool) {
+	var s string
+	if string(raw) == "null" || json.Unmarshal(raw, &s) != nil || len(s) > 64<<10 {
+		return "", false
+	}
+	if name == "requestId" {
+		return s, threadPattern.MatchString(s)
+	}
+	return s, name == "limitations" || strings.TrimSpace(s) != ""
+}
+
+func validOptions(raw json.RawMessage) bool {
+	var values []string
+	if json.Unmarshal(raw, &values) != nil || len(values) < 2 || len(values) > 8 || len(raw) > 64<<10 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, v := range values {
+		if seen[v] || strings.TrimSpace(v) == "" {
+			return false
+		}
+		seen[v] = true
+	}
+	return true
+}

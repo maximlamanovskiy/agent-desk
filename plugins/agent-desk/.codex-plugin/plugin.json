@@ -1,0 +1,8 @@
+{
+  "name": "agent-desk",
+  "version": "0.1.0",
+  "description": "Handle questions, delivery receipts and assignments in the local Agent Desk.",
+  "skills": "./skills",
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,151 @@
+package main
+
+import (
+	"agent-desk/internal/composition"
+	"agent-desk/internal/messaging"
+	"agent-desk/internal/sessions"
+	"agent-desk/internal/storage"
+	"agent-desk/internal/web"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+func serve(ctx context.Context, dir string, s socket) error {
+	guard, err := lock(dir)
+	if err != nil {
+		return err
+	}
+	defer guard.Close()
+	db, err := composition.Open(ctx, dir)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err = stale(string(s)); err != nil {
+		return err
+	}
+	rpc, err := net.Listen("unix", string(s))
+	if err != nil {
+		return err
+	}
+	defer rpc.Close()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	desk := &composition.Desk{RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
+	ui := web.New(desk.Call)
+	desk.Refresh = ui.Refresh
+	h := handler{desk: desk, ui: ui, address: "http://" + listener.Addr().String()}
+	return h.start(ctx, rpc, listener)
+}
+func (h handler) start(ctx context.Context, rpc, listener net.Listener) error {
+	var err error
+	db := h.desk.DB
+	if !h.desk.ReadOnly {
+		if err = sessions.Recover(ctx, db); err != nil {
+			return err
+		}
+		if err = messaging.Recover(ctx, db); err != nil {
+			return err
+		}
+	}
+	return h.listen(ctx, rpc, listener)
+}
+func stale(path string) error {
+	info, e := os.Lstat(path)
+	if os.IsNotExist(e) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	if info.Mode()&os.ModeSocket == 0 {
+		return errors.New("unexpected file at socket path")
+	}
+	return os.Remove(path)
+}
+func (h handler) listen(ctx context.Context, rpc, listener net.Listener) error {
+	ctx, cancel := context.WithCancel(ctx)
+	server := http.Server{Handler: h.ui, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 12 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
+	finished := make(chan error, 2)
+	var wg sync.WaitGroup
+	defer func() { cancel(); _ = rpc.Close(); _ = server.Close(); wg.Wait() }()
+	wg.Go(func() { finished <- server.Serve(listener) })
+	wg.Go(func() { finished <- h.accept(ctx, rpc) })
+	if !h.desk.ReadOnly {
+		wg.Go(func() { h.jobs(ctx, h.desk.DB) })
+	}
+	select {
+	case <-ctx.Done():
+		return nil
+	case err := <-finished:
+		return err
+	}
+}
+func (h handler) accept(ctx context.Context, l net.Listener) error {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for {
+		conn, e := l.Accept()
+		if e != nil {
+			return e
+		}
+		wg.Go(func() { h.handle(ctx, conn) })
+	}
+}
+func (h handler) jobs(ctx context.Context, db *sql.DB) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	next := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			if now.After(next) {
+				if err := storage.Maintain(ctx, db); err != nil {
+					fmt.Fprintln(os.Stderr, "maintenance failed")
+				}
+				next = now.Add(24 * time.Hour)
+			}
+			h.launch(ctx, db)
+			h.deliver(ctx, db)
+		}
+	}
+}
+func (h handler) deliver(ctx context.Context, db *sql.DB) {
+	remote := os.Getenv("AGENT_DESK_QUEUE")
+	if remote == "local" {
+		remote = ""
+	} else if !strings.HasPrefix(remote, "unix:///") {
+		return
+	}
+	sent, err := messaging.SendNext(ctx, db, remote)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot update delivery")
+	}
+	if sent {
+		h.ui.Refresh()
+	}
+}
+
+func (h handler) launch(ctx context.Context, db *sql.DB) {
+	if err := sessions.LaunchNext(ctx, db); err != nil {
+		fmt.Fprintln(os.Stderr, "launch needs attention")
+	}
+	if changed, e := composition.Reconcile(ctx, db); e != nil {
+		fmt.Fprintln(os.Stderr, "launch reconciliation failed")
+	} else if changed {
+		h.ui.Refresh()
+	}
+}

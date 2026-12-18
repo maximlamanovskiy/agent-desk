@@ -1,0 +1,156 @@
+package composition
+
+import (
+	"agent-desk/internal/assignments"
+	"agent-desk/internal/contract"
+	"agent-desk/internal/messaging"
+	"agent-desk/internal/questions"
+	"agent-desk/internal/sessions"
+	"agent-desk/internal/storage"
+	"context"
+	"database/sql"
+)
+
+func dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	switch c.Op {
+	case "promoteDispatcher", "ownership":
+		return role(ctx, tx, c)
+	case "status":
+		return contract.Result{"version": "1", "available": true}, nil
+
+	case "assignments", "grant", "pin", "detach", "assign", "report", "transfer", "amend", "cancel", "review":
+		return assignment(ctx, tx, c)
+	case "receipts", "pending", "deliveries", "acknowledge", "retry":
+		return messaging.Apply(ctx, tx, c)
+	case "storage", "cleanup", "previewCleanup", "retention":
+		return storage.Apply(ctx, tx, c)
+	case "recoverClaim", "reconcileLaunch", "observe", "startDispatcher", "sessions", "operation":
+		return session(ctx, tx, c)
+	default:
+		return questions.Apply(ctx, tx, c)
+	}
+}
+func assignment(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	r, e := assignments.Apply(ctx, tx, c)
+	if e != nil {
+		return nil, e
+	}
+	if c.Op == "assignments" && c.Actor == "user" {
+		ids, _ := r["dispatchers"].([]string)
+		r["dispatchers"], e = sessions.ConnectedIDs(ctx, tx, ids)
+		return r, e
+	}
+	if c.Op == "cancel" && r["workerId"] == "" {
+		return cancelLaunch(ctx, tx, c, r)
+	}
+	if c.Op != "assign" || r["stage"] != "reserved" {
+		return r, e
+	}
+	return launch(ctx, tx, c, r)
+}
+func launch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {
+	op, e := sessions.Reserve(ctx, tx, c)
+	if e != nil {
+		return nil, e
+	}
+	r["operationId"] = op["operationId"]
+	return r, nil
+}
+func session(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	if c.Op == "operation" {
+		c.Op = "launchStatus"
+	}
+	r, e := sessions.Apply(ctx, tx, c)
+	if e != nil {
+		return nil, e
+	}
+	if id, _ := r["registerDispatcher"].(string); id != "" {
+		return r, assignments.RegisterDispatcher(ctx, tx, id)
+	}
+	if id, _ := r["bindAssignment"].(string); id != "" {
+		return assignments.BindWorker(ctx, tx, id, c.Actor)
+	}
+	if c.Op == "sessions" {
+		return r, decorate(ctx, tx, r)
+	}
+	return r, nil
+}
+func decorate(ctx context.Context, tx *sql.Tx, r contract.Result) error {
+	rows, _ := r["sessions"].([]map[string]any)
+	seen := map[any]bool{}
+	for _, r := range rows {
+		seen[r["sessionId"]] = true
+	}
+	for _, row := range rows {
+		id, _ := row["sessionId"].(string)
+		owner, e := assignments.Owner(ctx, tx, id)
+		if e != nil {
+			return e
+		}
+		dispatcher, e := assignments.IsDispatcher(ctx, tx, id)
+		if e != nil {
+			return e
+		}
+		count, e := questions.Count(ctx, tx, id)
+		if e != nil {
+			return e
+		}
+		row["questionCount"] = count
+		row["owner"], row["role"] = owner, "independent"
+		if dispatcher {
+			row["role"] = "dispatcher"
+		} else if owner != "" {
+			row["role"] = "worker"
+			row["externalOwner"] = !seen[owner]
+		}
+	}
+	return groupOwners(ctx, tx, r, rows)
+}
+
+func ownership(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	dispatcher, err := assignments.IsDispatcher(ctx, tx, c.Actor)
+	if err != nil {
+		return nil, err
+	}
+	if !dispatcher {
+		return nil, contract.Fail("forbidden")
+	}
+	id, e := assignments.Owner(ctx, tx, c.Fields["workerId"])
+	return contract.Result{"dispatcherId": id}, e
+}
+
+func promote(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	if c.Actor != "user" {
+		return nil, contract.Fail("forbidden")
+	}
+	id := c.Fields["sessionId"]
+	if e := sessions.Connected(ctx, tx, id); e != nil {
+		return nil, e
+	}
+	if e := assignments.RegisterDispatcher(ctx, tx, id); e != nil {
+		return nil, e
+	}
+	if e := sessions.BindWindow(ctx, tx, id, c.Fields["windowId"]); e != nil {
+		return nil, e
+	}
+	return contract.Result{"sessionId": id, "role": "dispatcher"}, nil
+}
+
+func role(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	if c.Op == "ownership" {
+		return ownership(ctx, tx, c)
+	}
+	return promote(ctx, tx, c)
+}
+
+func cancelLaunch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {
+	id := c.Fields["assignmentId"]
+	stopped, err := sessions.CancelQueued(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if stopped {
+		return assignments.CancelReserved(ctx, tx, id)
+	}
+	return r, nil
+}

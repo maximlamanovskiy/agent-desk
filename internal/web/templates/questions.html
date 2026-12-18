@@ -1,0 +1,39 @@
+{{define "questions"}}
+{{if eq .section "questions"}}<p>Если источник сообщения в чате не подтверждён, подтвердите ответ здесь. Отправляйте только обычные решения.</p>{{end}}
+{{range .questions}}
+<article class="card {{.impact}}" id="q-{{.questionId}}" data-question="{{.questionId}}">
+<div class="row"><b>{{.title}}</b><span class="tag">{{label .impact}}</span></div>
+<small>{{or .owner "Владелец не установлен"}}</small>
+<p>{{.context}}</p><h2>{{.text}}</h2>
+{{range .messages}}<div class="entry"><small>{{label .author}} · {{label .channel}} · {{when .created}}{{if ne .delivery "not_required"}} · {{label .delivery}}{{end}}</small><div class="copy">{{.text}}</div></div>{{end}}
+{{range .decisions}}<div class="entry"><b>Решение {{.version}} · {{label .channel}}</b><p>{{.decision}}</p>{{if .limitations}}Ограничения — {{.limitations}}{{end}}</div>{{end}}
+{{if and (eq .status "resolved") (not .decisions)}}<p class="tag">Закрыто без решения</p>{{end}}
+{{if .conflict}}<p class="warning">Ответы расходятся. Нужно уточнение.</p>{{else if and (eq .status "open") (eq .waiting "agent")}}<p class="ok tag">Отправлено. Ждём обработки.</p>{{end}}
+{{if or .archived (eq .status "resolved")}}
+<form hx-post="/v1/actions/{{if .archived}}restore{{else}}archive{{end}}">
+<input type="hidden" name="topicId" value="{{.topicId}}"><input type="hidden" name="expectedRevision" value="{{.topicRevision}}">
+<button>{{if .archived}}Восстановить тему{{else}}В архив всю тему{{end}}</button>
+<a href="?section=history&topicId={{.topicId}}&archived={{.archived}}">{{if .archived}}Все вопросы темы{{else}}Все решения темы{{end}}</a>
+</form>
+{{end}}
+{{if and .owner (not .archived)}}
+{{if .chatCandidate}}<div class="entry"><p>Чтобы подтвердить ответ из чата, введите его дословно и отправьте.</p><button type="button" data-confirm-chat>Подтвердить ответ из чата</button></div>{{end}}
+<details id="write-{{.questionId}}" {{if or .draft (eq .status "open")}}open{{end}}><summary>{{if and (eq .status "resolved") .decisions}}Изменить решение{{else}}Ответить{{end}}</summary>
+{{$q:=.}}
+<div class="opts">{{range .options}}<button type="button" data-option="{{.}}">{{.}}{{if eq . $q.recommended}} · рекомендуется{{end}}</button>{{end}}</div>
+<form hx-post="/v1/actions/draft" class="compose">
+<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
+<textarea id="draft-{{.questionId}}" aria-label="Ответ" name="text" rows="3" placeholder="Напишите ответ или измените вариант">{{.draft}}</textarea>
+<button>Сохранить черновик</button></form>
+{{if .draft}}
+<form hx-post="/v1/actions/answer" class="answer">
+<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
+<textarea hidden name="text">{{.draft}}</textarea>
+{{if .messages}}<label><input type="checkbox" name="correction" value="true"> Я меняю предыдущий ответ</label>{{end}}
+<button class="primary">Отправить</button></form>
+{{end}}</details>
+{{else if .draft}}<p>Черновик</p><div class="copy">{{.draft}}</div>{{end}}
+</article>
+{{else}}
+<div class="card">{{if or .filter.sessionId .filter.topicId .filter.questionId}}Нет совпадений по фильтру.{{else if eq .section "questions"}}Открытых вопросов нет.{{else}}Здесь пока нет записей.{{end}}</div>
+{{end}}{{end}}

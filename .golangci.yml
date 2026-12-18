@@ -1,0 +1,10 @@
+version: "2"
+linters:
+  default: none
+  enable: [cyclop, gocognit, paralleltest, staticcheck, ineffassign, unused]
+  settings:
+    cyclop:
+      max-complexity: 8
+    gocognit:
+      min-complexity: 15
+

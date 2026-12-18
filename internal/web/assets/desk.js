@@ -1,0 +1,222 @@
+"use strict"
+const byId=id=>document.getElementById(id)
+const screenNode=byId("screen")
+const network=byId("network")
+const feedback=byId("feedback")
+const dirty=new Set()
+const locations=new Map()
+let csrf="", source, last="", sequence=0, version=0, writes=0, requested=0
+const windowId=new URLSearchParams(location.search).get("windowId")
+let current=location.search
+const section=()=>new URLSearchParams(location.search).get("section")||"sessions"
+
+function warn(message){
+ feedback.setAttribute("role","alert")
+ feedback.textContent=message
+}
+function remember(){
+ const details={}
+ for(const d of screenNode.querySelectorAll("details[id]"))details[d.id]=d.open
+ const focused=document.activeElement
+ locations.set(current,{details,y:scrollY,id:focused.id,url:focused.getAttribute("href")})
+}
+function recover(){
+ const state=locations.get(current)
+ if(state){
+ for(const [id,open] of Object.entries(state.details)){
+ const d=byId(id)
+ if(d)d.open=open
+ }
+ const el=byId(state.id)||Array.from(screenNode.querySelectorAll("a")).find(a=>a.getAttribute("href")===state.url)
+ el?.focus({preventScroll:true})
+ }
+ scrollTo(0,state?.y||0)
+}
+function path(){
+ const q=new URLSearchParams(location.search)
+ q.delete("section")
+ q.delete("windowId")
+ return "/v1/view/"+encodeURIComponent(section())+"?"+q
+}
+function highlight(){
+ if(!windowId)screenNode.querySelectorAll("[data-route]").forEach(form=>form.hidden=true)
+ const session=screenNode.querySelector(".wrap").dataset.session
+ for(const a of screenNode.querySelectorAll("a")){
+ const u=new URL(a.href)
+ if(a.dataset.cursor){const q=new URLSearchParams(location.search);q.set("cursor",a.dataset.cursor);a.search=q.toString()}
+ if(a.matches("header nav a")&&u.searchParams.get("section")===section())a.setAttribute("aria-current","true")
+ if(a.dataset.id){
+ const treeCursor=new URLSearchParams(location.search).get("treeCursor");if(treeCursor)u.searchParams.set("treeCursor",treeCursor)
+ if(session===a.dataset.id)a.setAttribute("aria-current","true")
+ if(section()!=="settings")u.searchParams.set("section",section())
+ a.href=u.href
+ }
+ }
+}
+async function load(){
+ if(writes||dirty.size){network.textContent="Есть изменения. Сохраните ввод или обновите экран.";return}
+ const seq=++sequence
+ try{
+ const response=await fetch(path())
+ if(!response.ok){warn(await response.text());return}
+ const html=await response.text()
+ const revision=Number(response.headers.get("X-Desk-Version"))
+ if(seq!==sequence||dirty.size||writes||revision<version)return
+ if(revision<requested){load();return}
+ version=revision
+ if(screenNode.childElementCount)remember()
+ current=location.search
+ screenNode.innerHTML=html
+ htmx.process(screenNode)
+ highlight()
+ recover()
+ last=new Date().toLocaleTimeString()
+ network.textContent="Обновлено в "+last
+ }catch{network.textContent="Нет связи. Последнее обновление "+last}
+}
+function leave(){
+ if(dirty.size&&!confirm("Несохранённый ввод исчезнет. Продолжить?"))return false
+ dirty.clear()
+ return true
+}
+function connect(){
+ source?.close()
+ source=new EventSource("/v1/events")
+ function changed(event){
+ const n=Number(event.lastEventId)
+ if(event.type==="reset"){version=0;requested=0}
+ if(n<=version)return
+ requested=n
+ load()
+ }
+ source.addEventListener("reset",changed)
+ source.addEventListener("refresh",changed)
+ source.onerror=()=>{network.textContent="Нет связи. Последнее обновление "+last}
+ source.onopen=()=>load()
+}
+async function start(){
+ const code=location.hash.slice(1)
+ history.replaceState(null,"",location.pathname+location.search)
+ try{
+ const res=await fetch("/v1/session",{method:"POST",body:new URLSearchParams({code})})
+ if(!res.ok){warn(await res.text());return}
+ if(!window.htmx){warn("Не удалось загрузить панель. Обновите страницу.");return}
+ csrf=res.headers.get("X-CSRF-Token")
+ await load()
+ connect()
+ }catch{network.textContent="Нет связи. Откройте Agent Desk заново."}
+}
+
+document.addEventListener("input",e=>{
+ const form=e.target.form
+ if(!form)return
+ if(form.matches(".compose")){const answer=form.parentElement.querySelector(".answer");if(answer)dirty.delete(answer)}
+ dirty.add(form)
+ delete form.dataset.request
+ if(form.matches(".compose")){
+ const answer=form.parentElement.querySelector(".answer button")
+ if(answer)answer.disabled=true
+ }
+ if(e.target.name==="mode")form.elements.assignmentId.disabled=e.target.value==="pinned"
+})
+document.addEventListener("click",e=>{
+ const a=e.target.closest("a")
+ if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+ e.preventDefault()
+ if(!leave())return
+ const destination=new URL(a.href)
+ if(windowId)destination.searchParams.set("windowId",windowId)
+ history.pushState(null,"",destination.href)
+ feedback.replaceChildren()
+ load()
+ }
+ const btn=e.target.closest("button")
+ if(!btn)return
+ if(btn.hasAttribute("data-confirm-chat")){
+ const compose=btn.closest("article").querySelector("details")
+ compose.open=true
+ compose.querySelector("textarea").focus()
+ }
+ if(btn.hasAttribute("data-dismiss"))feedback.replaceChildren()
+ if(btn.dataset.option){
+ const t=btn.closest("details").querySelector("textarea")
+ t.value=btn.dataset.option
+ t.dispatchEvent(new Event("input",{bubbles:true}))
+ t.focus()
+ }
+})
+byId("refresh").onclick=()=>{if(leave()){if(csrf)connect();else start()}}
+window.onpopstate=()=>{if(leave())load();else history.pushState(null,"",location.pathname+current)}
+window.onbeforeunload=e=>{if(dirty.size){e.preventDefault();e.returnValue=true}}
+
+async function compare(form){
+ const q=form.elements.questionId?.value
+ const url=q?"/v1/view/questions?questionId="+encodeURIComponent(q):path()
+ const response=await fetch(url)
+ if(!response.ok)return
+ const doc=new DOMParser().parseFromString(await response.text(),"text/html")
+ const wrap=doc.querySelector(".wrap")
+ const text=doc.querySelector("textarea")
+ for(const element of wrap.querySelectorAll("form,button,a"))element.remove()
+ for(const d of wrap.querySelectorAll("[id]"))d.removeAttribute("id")
+
+ if(text)wrap.append(document.createTextNode("Черновик на сервере — "+text.value))
+ byId("current").replaceChildren(wrap)
+ byId("conflict").showModal()
+}
+document.addEventListener("htmx:configRequest",e=>{
+ const form=e.detail.elt
+ form.dataset.request ||=crypto.randomUUID()
+ e.detail.parameters.requestId=form.dataset.request
+ if(windowId && form.matches('[hx-post="/v1/actions/startDispatcher"],[hx-post="/v1/actions/promoteDispatcher"]'))e.detail.parameters.windowId=windowId
+ e.detail.headers["X-CSRF-Token"]=csrf
+})
+document.addEventListener("htmx:beforeRequest",e=>{
+ const form=e.detail.elt
+ if(writes){e.preventDefault();return}
+ writes++
+ form.querySelectorAll("input,textarea,button,select").forEach(el=>{if(!el.disabled){el.dataset.busy="1";el.disabled=true}})
+})
+document.addEventListener("htmx:afterRequest",e=>{
+ const {elt,xhr}=e.detail
+ writes=Math.max(0,writes-1)
+ elt.querySelectorAll("[data-busy]").forEach(el=>{el.disabled=false;delete el.dataset.busy})
+ if(!xhr.status||xhr.status>=500){warn("Результат неизвестен. Повторите тот же запрос без изменений.");return}
+ delete elt.dataset.request
+ if(xhr.status>=400){
+ warn(xhr.responseText)
+ if(xhr.status===409)compare(elt).catch(()=>warn("Не удалось прочитать текущую версию. Ввод сохранён в окне."))
+ return
+ }
+ feedback.removeAttribute("role")
+ dirty.delete(elt)
+ if(xhr.status===202)statusCheck()
+ else if(elt.matches(".compose")&&dirty.size)replaceDraft(elt)
+ else if(!elt.getAttribute("hx-post")?.endsWith("previewCleanup"))load()
+})
+async function statusCheck(attempt=0){
+ const node=feedback.querySelector("[data-operation]")
+ if(!node)return
+ try{
+ const res=await fetch("/v1/operations/"+encodeURIComponent(node.dataset.operation))
+ if(!res.ok){warn(await res.text());return}
+ feedback.innerHTML=await res.text()
+ if(res.status===202&&attempt<20)setTimeout(()=>statusCheck(attempt+1),1500)
+ else if(res.status===202)warn('Нет подтверждения запуска. Перед повтором проверьте список сессий.')
+ else load()
+ }catch{warn("Нет связи. Проверьте запуск в сессиях.")}
+}
+start()
+
+async function replaceDraft(form){
+ const card=form.closest("[data-question]")
+ const res=await fetch("/v1/view/questions?questionId="+encodeURIComponent(card.dataset.question))
+ if(!res.ok||dirty.has(form))return
+ const html=await res.text()
+ if(dirty.has(form)||!card.isConnected)return
+ const doc=new DOMParser().parseFromString(html,"text/html")
+ const fresh=doc.querySelector("[data-question]")
+ if(!fresh)return
+ card.replaceWith(fresh)
+ htmx.process(fresh)
+}

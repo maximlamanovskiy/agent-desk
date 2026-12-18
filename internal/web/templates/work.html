@@ -1,0 +1,69 @@
+{{define "sessions"}}
+{{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{if eq .status "failed"}}Ошибка запуска{{else}}Ожидаем подключения{{end}} · {{.operationId}}
+{{if or (eq .detail "uncertain") (eq .detail "awaiting")}}<details><summary>Сверить запуск вручную</summary>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>Подтверждённое окно agterm<input name="terminalSession" required></label><input type="hidden" name="outcome" value="found"><button>Ждать подключения этого окна</button></form>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label><input type="checkbox" required name="outcome" value="absent">Проверил, окно не создано</label><button>Снять резерв</button></form>
+</details>{{end}}</div>{{end}}{{end}}
+<details class="card" id="start"><summary>Запустить диспетчера</summary>
+<form hx-post="/v1/actions/startDispatcher"><label>Имя<input type="text" name="name" required></label><label>Рабочий каталог<input type="text" name="cwd" required></label><button class="primary">Запустить</button></form></details>
+{{range .sessions}}{{if or (not $.filter.sessionId) (eq .sessionId $.filter.sessionId)}}
+<article class="card"><div class="row"><strong>{{or .name .sessionId}}</strong><span class="tag">{{label .role}} · {{label .state}}</span></div>
+<p>{{.cwd}}</p><small>{{.sessionId}} · {{.lastSeen}}</small>
+{{if .owner}}<p>Диспетчер — {{.owner}}</p>{{end}}
+<p>{{if .terminal}}Терминал — {{.terminal}}{{else}}Нет подтверждённого адреса для управления окном.{{end}}</p>
+<nav><a href="?section=questions&sessionId={{.sessionId}}">Вопросы</a><a href="?section=assignments&sessionId={{.sessionId}}">Поручения</a></nav>
+{{$sid:=.sessionId}}
+{{if and (eq .role "independent") (ne .state "offline")}}
+<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}"><button class="primary">Сделать диспетчером</button></form>
+{{end}}
+{{if eq .role "dispatcher"}}
+<form hx-post="/v1/actions/promoteDispatcher" data-route><input type="hidden" name="sessionId" value="{{$sid}}"><button>Запускать исполнителей в этом окне agterm</button></form>
+{{end}}
+{{if and (ne .role "dispatcher") (or $.dispatchers $.pins)}}
+<details id="bind-{{$sid}}"><summary>Связь с диспетчером</summary>
+{{if $.dispatchers}}<form hx-post="/v1/actions/grant">
+<input type="hidden" name="workerId" value="{{$sid}}">
+<label>Диспетчер<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+<label>Срок<select name="mode"><option value="once">Одно поручение</option><option value="pinned">Закрепить до отключения</option></select></label>
+<label>Идентификатор поручения<input type="text" name="assignmentId" required></label>
+<button>Подключить</button></form>{{end}}
+{{range $.pins}}{{if eq .workerId $sid}}
+<form hx-post="/v1/actions/detach"><input type="hidden" name="dispatcherId" value="{{.dispatcherId}}"><input type="hidden" name="workerId" value="{{$sid}}"><button>Снять закрепление</button></form>
+{{end}}{{end}}</details>{{end}}
+</article>{{end}}{{else}}<div class="card">Открытых сессий нет.</div>{{end}}
+{{if .deliveries}}<details class="card" id="deliveries"><summary>Доставка уведомлений</summary>
+{{range .deliveries}}<div class="entry"><b>{{label .state}}</b> · {{.threadId}}<p>{{.subject}} · {{.objectId}} · версия {{.revision}}</p>
+{{if or (eq .state "failed") (eq .state "uncertain") (eq .state "queued")}}<form hx-post="/v1/actions/retry"><input type="hidden" name="messageId" value="{{.messageId}}"><button>Повторить доставку</button></form>{{end}}</div>{{end}}{{if .noticeCursor}}<a href="?section=sessions&noticeCursor={{.noticeCursor}}">Ещё уведомления →</a>{{end}}</details>{{end}}
+<h2>Поручения</h2>{{end}}
+
+{{define "assignmentFields"}}<input type="hidden" name="assignmentId" value="{{.assignmentId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}">{{end}}
+{{define "assignments"}}
+{{range .assignments}}<article class="card">
+<div class="row"><span class="tag">{{label .stage}}</span>{{if .reason}}<span class="warning">{{label .reason}}</span>{{end}}
+{{if .due}}<span>{{if overdue .stage .due}}<b class="warning">Просрочено</b>{{end}} Отчёт до {{when .due}}</span>{{end}}</div>
+<h2>{{or .title .task}}</h2><p>{{.task}}</p>
+<small>{{.dispatcherId}} → {{or .workerName .workerId "Исполнитель ещё не подключён"}}</small>
+<div class="entry"><b>Критерий · версия {{.termsVersion}}</b><p>{{.criterion}}</p>Ограничения — {{.constraints}}</div>
+<div class="entry">{{.note}}<p>{{.actor}} · {{when .created}}</p></div>
+{{if .questionId}}<a href="?section=questions&questionId={{.questionId}}">К вопросу →</a>{{end}}
+<details id="reports-{{.assignmentId}}"><summary>Все изменения · {{len .history}}</summary>
+{{range .history}}<div class="entry"><small>{{when .created}} · {{.actor}}</small><div>{{label .stage}} · Условия {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
+{{if active .stage}}
+<details id="edit-{{.assignmentId}}"><summary>Изменить условия</summary>
+<form hx-post="/v1/actions/amend">{{template "assignmentFields" .}}
+<label>Задача<textarea name="task" required>{{.task}}</textarea></label>
+<label>Критерий<textarea name="criterion" required>{{.criterion}}</textarea></label>
+<label>Ограничения<textarea name="constraints" required>{{.constraints}}</textarea></label>
+<label>Причина<input type="text" name="note" required></label><button>Передать изменения</button></form></details>
+<details id="cancel-{{.assignmentId}}"><summary>Передача или отмена</summary>
+<form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>Новый исполнитель<select name="workerId" required>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}}</option>{{end}}{{end}}</select></label><button>Запросить передачу</button></form>
+<form hx-post="/v1/actions/cancel">{{template "assignmentFields" .}}<label>Причина отмены<input type="text" name="note" required></label><button class="danger">Запросить отмену</button></form></details>
+{{end}}</article>
+{{else}}<div class="card">{{if .filter.sessionId}}У этого диалога нет поручений.{{else}}Поручений пока нет.{{end}}</div>{{end}}{{end}}
+
+{{define "settings"}}
+<div class="stats"><div class="stat">Файл базы <strong class="num">{{.dbBytes}} Б</strong></div><div class="stat">Событий <strong class="num">{{.count}}</strong></div><div class="stat">Объём событий <strong class="num">{{.bytes}} Б</strong></div></div>
+<article class="card"><h2>Хранение технических событий</h2><p>Чтобы выключить автоматическую очистку, укажите 0.</p>
+<form hx-post="/v1/actions/retention"><label>Срок в днях <input type="number" min="0" max="36500" name="days" value="{{.retentionDays}}" required></label><button>Сохранить</button></form></article>
+<article class="card"><h2>Разовая очистка</h2>
+<form hx-post="/v1/actions/previewCleanup"><label>События старше указанного числа дней <input type="number" min="1" max="36500" name="days" value="30" required></label><button>Показать состав</button></form></article>{{end}}

@@ -1,0 +1,137 @@
+package web
+
+import (
+	"agent-desk/internal/contract"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+var uuid = regexp.MustCompile("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
+var allowed = map[string]string{
+	"reconcileLaunch": "operationId outcome terminalSession",
+	"draft":           "questionId expectedRevision draftRevision text",
+	"answer":          "questionId expectedRevision draftRevision text correction",
+	"archive":         "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
+	"grant": "dispatcherId workerId mode assignmentId", "pin": "dispatcherId workerId", "detach": "dispatcherId workerId",
+	"amend": "assignmentId expectedRevision task criterion constraints note", "cancel": "assignmentId expectedRevision note", "transfer": "assignmentId expectedRevision workerId",
+	"previewCleanup": "days", "cleanup": "previewId", "retention": "days",
+	"promoteDispatcher": "sessionId windowId", "startDispatcher": "name cwd windowId", "retry": "messageId",
+}
+
+func (s *Server) action(w http.ResponseWriter, r *http.Request) {
+	op := r.PathValue("op")
+	keys, ok := allowed[op]
+	if !ok {
+		failure(w, contract.Fail("forbidden"), "")
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		failure(w, contract.Fail("invalid_request"), "")
+		return
+	}
+	key := r.PostForm.Get("requestId")
+	if !uuid.MatchString(key) {
+		failure(w, contract.Fail("invalid_request"), "")
+		return
+	}
+	f, err := params(r.PostForm, "requestId "+keys)
+	if err != nil {
+		failure(w, err, key)
+		return
+	}
+	delete(f, "requestId")
+	if protected(f) {
+		failure(w, contract.Fail("invalid_request"), key)
+		return
+	}
+	result, err := s.call(r.Context(), contract.Command{Op: op, Key: key, Fields: f, Actor: "user"})
+	if err != nil {
+		s.actionError(w, r, err, key, f)
+		return
+	}
+	result["op"] = op
+	result["days"] = f["days"]
+	answer(w, result)
+}
+
+func params(values map[string][]string, keys string) (map[string]string, error) {
+	fields := map[string]string{}
+	for k, v := range values {
+		if !slices.Contains(strings.Fields(keys), k) || len(v) != 1 || len(v[0]) > 65536 {
+			return nil, contract.Fail("invalid_request")
+		}
+		fields[k] = v[0]
+	}
+	return fields, nil
+}
+
+func (s *Server) operation(w http.ResponseWriter, r *http.Request) {
+	result, err := s.call(r.Context(), contract.Command{Op: "operation", Actor: "user", Fields: map[string]string{"operationId": r.PathValue("id")}})
+	if err != nil {
+		failure(w, err, "")
+		return
+	}
+	answer(w, result)
+}
+
+func answer(w http.ResponseWriter, result contract.Result) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if result["status"] == "pending" {
+		w.WriteHeader(http.StatusAccepted)
+	}
+	render(w, "result", result)
+}
+
+func failure(w http.ResponseWriter, err error, key string) {
+	type issue struct {
+		status  int
+		message string
+	}
+	reasons := map[string]issue{
+		"window_required":    {422, "Откройте Agent Desk в нужном окне agterm через Ctrl+A → Q."},
+		"cwd_denied":         {422, "Рабочий каталог недоступен для запуска. Выберите каталог в разрешённой папке."},
+		"launch_disabled":    {422, "Запуск окон отключён. Проверьте конфигурацию службы."},
+		"invalid_request":    {400, "Проверьте поля и размер запроса."},
+		"forbidden":          {403, "Действие недоступно. Проверьте владельца и адрес панели."},
+		"unauthenticated":    {401, "Откройте панель заново через Agent Desk."},
+		"not_found":          {404, "Запись отсутствует."},
+		"stale_revision":     {409, "Данные изменились. Сверьте версии перед отправкой."},
+		"duplicate_key":      {409, "Этот запрос уже выполнен с другими данными."},
+		"invalid_transition": {422, "Действие недоступно в текущем состоянии."},
+		"unavailable":        {503, "Сервис недоступен. Повторите запрос позже."},
+	}
+	code := err.Error()
+	reason, ok := reasons[code]
+	if !ok {
+		code = "unavailable"
+		reason = reasons[code]
+	}
+	http.Error(w, reason.message+" "+code+" "+key, reason.status)
+}
+
+func protected(fields map[string]string) bool {
+	for _, v := range fields {
+		if contract.Sensitive(v) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error, key string, f map[string]string) {
+	if err.Error() == "forbidden" && f["workerId"] != "" {
+		rows, e := s.call(r.Context(), contract.Command{Op: "sessions", Actor: "user", Fields: map[string]string{"sessionId": f["workerId"]}})
+		if e == nil {
+			items, _ := rows["sessions"].([]map[string]any)
+			for _, item := range items {
+				if owner, _ := item["owner"].(string); owner != "" {
+					http.Error(w, "Действующий диспетчер — "+owner, http.StatusForbidden)
+					return
+				}
+			}
+		}
+	}
+	failure(w, err, key)
+}
