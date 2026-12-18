@@ -13,7 +13,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-temporary = tempfile.TemporaryDirectory(dir="/private/tmp")
+temporary = tempfile.TemporaryDirectory()
 base = Path(temporary.name)
 os.chdir(base)
 env = dict(
@@ -254,5 +254,5 @@ for file in Path("sessions").rglob("*" + other + ".jsonl"):
 assert messages == ["alpha", "delta", "delta"], len(messages)
 print("Resumed twice with two inputs. Unknown thread rejected.")
 server.shutdown()
-os.chdir("/private/tmp")
+os.chdir(tempfile.gettempdir())
 temporary.cleanup()

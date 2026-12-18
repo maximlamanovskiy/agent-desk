@@ -11,26 +11,26 @@ import (
 	"database/sql"
 )
 
-func dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	switch c.Op {
 	case "promoteDispatcher", "ownership":
-		return role(ctx, tx, c)
+		return d.role(ctx, tx, c)
 	case "status":
 		return contract.Result{"version": "1", "available": true}, nil
 
 	case "assignments", "grant", "pin", "detach", "assign", "report", "transfer", "amend", "cancel", "review":
-		return assignment(ctx, tx, c)
+		return d.assignment(ctx, tx, c)
 	case "receipts", "pending", "deliveries", "acknowledge", "retry":
 		return messaging.Apply(ctx, tx, c)
 	case "storage", "cleanup", "previewCleanup", "retention":
 		return storage.Apply(ctx, tx, c)
 	case "recoverClaim", "reconcileLaunch", "observe", "startDispatcher", "sessions", "operation":
-		return session(ctx, tx, c)
+		return d.session(ctx, tx, c)
 	default:
 		return questions.Apply(ctx, tx, c)
 	}
 }
-func assignment(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func (d *Desk) assignment(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	r, e := assignments.Apply(ctx, tx, c)
 	if e != nil {
 		return nil, e
@@ -46,21 +46,21 @@ func assignment(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.R
 	if c.Op != "assign" || r["stage"] != "reserved" {
 		return r, e
 	}
-	return launch(ctx, tx, c, r)
+	return d.launch(ctx, tx, c, r)
 }
-func launch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {
-	op, e := sessions.Reserve(ctx, tx, c)
+func (d *Desk) launch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {
+	op, e := d.Runtime.Reserve(ctx, tx, c)
 	if e != nil {
 		return nil, e
 	}
 	r["operationId"] = op["operationId"]
 	return r, nil
 }
-func session(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func (d *Desk) session(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	if c.Op == "operation" {
 		c.Op = "launchStatus"
 	}
-	r, e := sessions.Apply(ctx, tx, c)
+	r, e := d.Runtime.Apply(ctx, tx, c)
 	if e != nil {
 		return nil, e
 	}
@@ -119,7 +119,7 @@ func ownership(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Re
 	return contract.Result{"dispatcherId": id}, e
 }
 
-func promote(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func (d *Desk) promote(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	if c.Actor != "user" {
 		return nil, contract.Fail("forbidden")
 	}
@@ -130,17 +130,17 @@ func promote(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Resu
 	if e := assignments.RegisterDispatcher(ctx, tx, id); e != nil {
 		return nil, e
 	}
-	if e := sessions.BindWindow(ctx, tx, id, c.Fields["windowId"]); e != nil {
+	if e := d.Runtime.Bind(ctx, tx, c); e != nil {
 		return nil, e
 	}
 	return contract.Result{"sessionId": id, "role": "dispatcher"}, nil
 }
 
-func role(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func (d *Desk) role(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	if c.Op == "ownership" {
 		return ownership(ctx, tx, c)
 	}
-	return promote(ctx, tx, c)
+	return d.promote(ctx, tx, c)
 }
 
 func cancelLaunch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {

@@ -8,18 +8,25 @@ import (
 	"database/sql"
 )
 
-func Reconcile(ctx context.Context, db *sql.DB) (bool, error) {
+func (d *Desk) Reconcile(ctx context.Context, db *sql.DB) (bool, error) {
 	tx, e := db.BeginTx(ctx, nil)
 	if e != nil {
 		return false, e
 	}
 	defer func() { _ = tx.Rollback() }()
+	r, e := d.Runtime.Adopt(ctx, tx)
+	if e != nil {
+		return false, e
+	}
+	if r != nil {
+		return d.adopt(ctx, tx, r)
+	}
 	c, e := sessions.RecoverClaim(ctx, tx)
 	if e != nil {
 		return false, e
 	}
 	if c.Actor != "" {
-		if _, e = observe(ctx, tx, c); e != nil {
+		if _, e = d.observe(ctx, tx, c); e != nil {
 			return false, e
 		}
 		return true, tx.Commit()

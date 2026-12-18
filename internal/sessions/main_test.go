@@ -34,7 +34,7 @@ func run(t *testing.T, db *sql.DB, c contract.Command) contract.Result {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	r, err := Apply(t.Context(), tx, c)
+	r, err := testRuntime().Apply(t.Context(), tx, c)
 	if err != nil {
 		t.Fatal(err)
 	}

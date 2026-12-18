@@ -23,7 +23,7 @@ func TestInterruptedSend(t *testing.T) {
 	if e = Recover(ctx, db); e != nil {
 		t.Fatal(e)
 	}
-	if sent, e := SendNext(ctx, db, ""); e != nil || sent {
+	if sent, e := SendNext(ctx, db, unexpectedDelivery{t}); e != nil || sent {
 		t.Fatal("unexpected repeat")
 	}
 	if s := readState(ctx, db); s != "uncertain" {
@@ -36,4 +36,11 @@ func readState(ctx context.Context, db *sql.DB) string {
 		return "query failed"
 	}
 	return state
+}
+
+type unexpectedDelivery struct{ t *testing.T }
+
+func (d unexpectedDelivery) Notify(context.Context, string, string) string {
+	d.t.Fatal("retried interrupted delivery")
+	return "failed"
 }

@@ -2,53 +2,82 @@ package sessions
 
 import (
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 	"context"
 	"database/sql"
 	"os"
 	"path/filepath"
 )
 
-func BindWindow(ctx context.Context, tx *sql.Tx, id, window string) error {
-	if window == "" {
+type Runtime struct{ host.Registry }
+
+func (rt Runtime) Bind(ctx context.Context, tx *sql.Tx, c contract.Command) error {
+	if c.Fields["host"] == "" && c.Fields["target"] == "" {
 		return nil
 	}
-	if !terminalSession.MatchString(window) {
-		return contract.Fail("window_required")
+	entry, target, err := rt.route(ctx, tx, c)
+	if err != nil {
+		return err
 	}
-	_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO desk_windows VALUES('dispatcher',?,?)", id, window)
+	return bindRoute(ctx, tx, c.Fields["sessionId"], entry.ID, target)
+}
+
+func bindRoute(ctx context.Context, tx *sql.Tx, id, kind, target string) error {
+	_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO desk_routes(kind,id,host,target) VALUES('dispatcher',?,?,?)", id, kind, target)
 	return err
 }
-func routedLaunch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
-	window := c.Fields["windowId"]
+func (rt Runtime) route(ctx context.Context, tx *sql.Tx, c contract.Command) (host.Entry, string, error) {
+	kind, target := c.Fields["host"], c.Fields["target"]
+	if len(rt.Entries) == 0 {
+		return host.Entry{}, "", contract.Fail("launch_disabled")
+	}
 	if c.Op == "assign" {
-		err := tx.QueryRowContext(ctx, "SELECT window_id FROM desk_windows WHERE kind='dispatcher' AND id=?", c.Actor).Scan(&window)
+		err := tx.QueryRowContext(ctx, "SELECT host,target FROM desk_routes WHERE kind='dispatcher' AND id=?", c.Actor).Scan(&kind, &target)
+		if err == sql.ErrNoRows && len(rt.Entries) == 1 && rt.Entries[0].Simulation {
+			return rt.Entries[0], "", nil
+		}
 		if err != nil {
-			return nil, contract.Fail("window_required")
+			return host.Entry{}, "", contract.Fail("target_required")
 		}
 	}
-	if !terminalSession.MatchString(window) {
-		return nil, contract.Fail("window_required")
+	return rt.validate(kind, target)
+}
+func (rt Runtime) validate(kind, target string) (host.Entry, string, error) {
+	if kind == "" {
+		kind = rt.Entries[0].ID
 	}
-	result, err := createLaunch(ctx, tx, c)
+	e, err := rt.Find(kind)
 	if err != nil {
-		return nil, err
+		return e, "", err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO desk_windows VALUES('launch',?,?)", result["operationId"], window)
-	return result, err
-}
-func inheritWindow(ctx context.Context, tx *sql.Tx, id string) error {
-	_, e := tx.ExecContext(ctx, `INSERT OR REPLACE INTO desk_windows SELECT 'dispatcher',l.thread,w.window_id FROM desk_windows w JOIN desk_launches l ON l.id=w.id WHERE w.kind='launch' AND l.thread=?`, id)
-	return e
-}
-func validProfile(profile, home, code string) bool {
-	if os.Getenv("AGENT_DESK_PERSONAL") != "1" {
-		return inside(profile, home) && inside(profile, code)
+	if err = e.ValidateTarget(target); err != nil {
+		return e, "", contract.Fail("target_required")
 	}
-	return filepath.IsAbs(home) && home != "/" && code == filepath.Join(home, ".codex") && profile == filepath.Join(home, "Library/Application Support/agent-desk")
+	return e, target, nil
+}
+func inheritRoute(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO desk_routes(kind,id,host,target) SELECT 'dispatcher',l.thread,r.host,r.target FROM desk_launches l JOIN desk_routes r ON r.kind='launch' AND r.id=l.id WHERE l.thread=?`, id)
+	return err
 }
 func permitted(cwd string) bool {
-	if os.Getenv("AGENT_DESK_PERSONAL") == "1" {
-		return approvedDirectory(cwd)
+	if os.Getenv("AGENT_DESK_PERSONAL") != "1" && host.Inside(os.Getenv("AGENT_DESK_PROFILE"), cwd) {
+		return true
 	}
-	return inside(os.Getenv("AGENT_DESK_PROFILE"), cwd) || approvedDirectory(cwd)
+	root, err := filepath.EvalSymlinks(os.Getenv("AGENT_DESK_CWD_ROOT"))
+	if err != nil || !filepath.IsAbs(root) || root == "/" {
+		return false
+	}
+	return root == cwd || host.Inside(root, cwd)
+}
+func (rt Runtime) manual(kind string) bool {
+	e, err := rt.Find(kind)
+	return err == nil && !e.Direct && !e.Simulation
+}
+func (rt Runtime) validReference(ctx context.Context, tx *sql.Tx, id, ref string) bool {
+	var kind string
+	if tx.QueryRowContext(ctx, "SELECT mode FROM desk_launches WHERE id=?", id).Scan(&kind) != nil {
+		return false
+	}
+	e, err := rt.Find(kind)
+	return err == nil && rt.manual(kind) && e.ValidateReference(ref) == nil
 }

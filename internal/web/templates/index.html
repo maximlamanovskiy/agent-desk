@@ -58,7 +58,8 @@
 {{else if eq .status "pending"}}<span data-operation="{{.operationId}}">Запуск…</span>
 {{else if eq .status "failed"}}Сбой операции. Проверьте сессии.
 {{else if eq .op "cleanup"}}Удалено {{.bytes}} Б. Размер файла {{.dbBytes}} Б.
-{{else if eq .op "promoteDispatcher"}}Роль назначена. Если навык dispatcher ещё не вызван, вызовите его в этом диалоге.
+{{else if eq .op "focusSession"}}Сессия открыта.
+{{else if eq .op "promoteDispatcher"}}Настройки диспетчера сохранены. Если навык dispatcher ещё не вызван, вызовите его в этом диалоге.
 {{else if eq .op "draft"}}Черновик сохранён.
 {{else if eq .op "answer"}}Отправлено. Агент ещё не обработал ответ.
 {{else}}Изменения сохранены.{{end}}

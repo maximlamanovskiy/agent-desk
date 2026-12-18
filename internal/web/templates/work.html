@@ -1,23 +1,36 @@
+{{define "hostSelect"}}
+<label>Среда запуска<select name="host">
+{{range .hosts}}
+<option value="{{.id}}" {{if .needsTarget}}data-target="{{$.panelTarget}}"{{end}} {{if eq .id $.panelHost}}selected{{end}}>{{.label}}</option>
+{{end}}
+</select></label>
+{{end}}
+
 {{define "sessions"}}
-{{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{if eq .status "failed"}}Ошибка запуска{{else}}Ожидаем подключения{{end}} · {{.operationId}}
-{{if or (eq .detail "uncertain") (eq .detail "awaiting")}}<details><summary>Сверить запуск вручную</summary>
-<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>Подтверждённое окно agterm<input name="terminalSession" required></label><input type="hidden" name="outcome" value="found"><button>Ждать подключения этого окна</button></form>
-<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label><input type="checkbox" required name="outcome" value="absent">Проверил, окно не создано</label><button>Снять резерв</button></form>
+{{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{.host}} · {{if eq .status "failed"}}Ошибка запуска{{else}}Ожидаем подключения{{end}} · {{.operationId}}
+{{if and (eq .detail "uncertain") .sessionId}}<p>Проверьте первый запрос в диалоге {{.sessionId}}. Повторный запуск не выполнялся.</p>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><input type="hidden" name="reference" value="{{.sessionId}}"><select name="outcome" required><option value="">Результат проверки</option><option value="started">Первый запрос запущен</option><option value="abandon">Снять резерв без повторного запуска</option></select><button>Подтвердить</button></form>
+{{else if .canReconcile}}<details><summary>Сверить запуск вручную</summary>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>Идентификатор сессии<input name="reference" required></label><input type="hidden" name="outcome" value="found"><button>Ждать подключения этой сессии</button></form>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label><input type="checkbox" required name="outcome" value="absent">Проверил, сессия не создана</label><button>Снять резерв</button></form>
 </details>{{end}}</div>{{end}}{{end}}
-<details class="card" id="start"><summary>Запустить диспетчера</summary>
-<form hx-post="/v1/actions/startDispatcher"><label>Имя<input type="text" name="name" required></label><label>Рабочий каталог<input type="text" name="cwd" required></label><button class="primary">Запустить</button></form></details>
+
+{{if $.hosts}}<details class="card" id="start"><summary>Запустить диспетчера</summary>
+<form hx-post="/v1/actions/startDispatcher"><label>Имя<input type="text" name="name" required></label><label>Рабочий каталог<input type="text" name="cwd" required></label>{{template "hostSelect" .}}<button class="primary">Запустить</button></form></details>{{else}}<p>В этой панели нет доступных сред запуска.</p>{{end}}
 {{range .sessions}}{{if or (not $.filter.sessionId) (eq .sessionId $.filter.sessionId)}}
 <article class="card"><div class="row"><strong>{{or .name .sessionId}}</strong><span class="tag">{{label .role}} · {{label .state}}</span></div>
 <p>{{.cwd}}</p><small>{{.sessionId}} · {{.lastSeen}}</small>
 {{if .owner}}<p>Диспетчер — {{.owner}}</p>{{end}}
-<p>{{if .terminal}}Терминал — {{.terminal}}{{else}}Нет подтверждённого адреса для управления окном.{{end}}</p>
+{{if .host}}<p>{{.host}}{{with .hostRef}} · {{.}}{{end}}</p>{{end}}
+{{if .focusable}}<form hx-post="/v1/actions/focusSession"><input type="hidden" name="sessionId" value="{{.sessionId}}"><button>Открыть сессию</button></form>{{end}}
 <nav><a href="?section=questions&sessionId={{.sessionId}}">Вопросы</a><a href="?section=assignments&sessionId={{.sessionId}}">Поручения</a></nav>
 {{$sid:=.sessionId}}
 {{if and (eq .role "independent") (ne .state "offline")}}
-<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}"><button class="primary">Сделать диспетчером</button></form>
+<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{if $.hosts}}{{template "hostSelect" $}}{{end}}<button class="primary">Сделать диспетчером</button></form>
 {{end}}
 {{if eq .role "dispatcher"}}
-<form hx-post="/v1/actions/promoteDispatcher" data-route><input type="hidden" name="sessionId" value="{{$sid}}"><button>Запускать исполнителей в этом окне agterm</button></form>
+{{with .launchHost}}<p>Среда запуска исполнителей — {{.}}</p>{{end}}
+{{if $.hosts}}<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{template "hostSelect" $}}<button>Применить для исполнителей</button></form>{{end}}
 {{end}}
 {{if and (ne .role "dispatcher") (or $.dispatchers $.pins)}}
 <details id="bind-{{$sid}}"><summary>Связь с диспетчером</summary>

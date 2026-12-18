@@ -17,7 +17,7 @@ import (
 
 func TestLocalService(t *testing.T) {
 	t.Parallel()
-	root, e := os.MkdirTemp("/private/tmp", "desk-")
+	root, e := os.MkdirTemp("", "desk-")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -61,7 +61,8 @@ func waitForTicket(t *testing.T, s socket) contract.Result {
 	t.Helper()
 	var ticket contract.Result
 	var e error
-	for range 100 {
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
 		ticket, e = s.call(t.Context(), contract.Command{Op: "ticket"})
 		if e == nil {
 			break

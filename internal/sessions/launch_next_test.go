@@ -2,6 +2,9 @@ package sessions
 
 import (
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
+	"agent-desk/internal/hosts/agterm"
+	"agent-desk/internal/hosts/dry"
 	"database/sql"
 	"testing"
 )
@@ -33,33 +36,17 @@ func dryWorker(t *testing.T, db *sql.DB) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	r, err := createLaunch(ctx, tx, contract.Command{Op: "assign", Actor: "dispatcher", Fields: map[string]string{"assignmentId": "a", "cwd": t.TempDir()}})
+	r, err := createLaunch(ctx, tx, contract.Command{Op: "assign", Actor: "dispatcher", Fields: map[string]string{"assignmentId": "a", "cwd": t.TempDir()}}, testRuntime().Entries[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if err = launchNext(ctx, db, "dry"); err != nil {
+	if _, err = testRuntime().LaunchNext(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	return r["operationId"].(string)
-}
-
-func TestOnlyExactOpenWindowIsEligible(t *testing.T) {
-	t.Parallel()
-	reply := []byte(`{"ok":true,"result":{"windows":[{"id":"on-screen","open":true},{"id":"closed","open":false}]}}`)
-	for _, tc := range []struct {
-		id      string
-		allowed bool
-	}{{"on-screen", true}, {"closed", false}, {"on", false}, {"active", false}} {
-		t.Run(tc.id, func(t *testing.T) {
-			t.Parallel()
-			if openWindow(reply, tc.id) != tc.allowed {
-				t.Fatal("incorrect launch target")
-			}
-		})
-	}
 }
 
 func TestInterruptedLaunch(t *testing.T) {
@@ -92,7 +79,9 @@ func TestModeIsolation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = launchNext(ctx, db, "dry"); e != nil {
+	rt := testRuntime()
+	rt.Entries = rt.Entries[:1]
+	if _, e = rt.LaunchNext(ctx, db); e != nil {
 		t.Fatal(e)
 	}
 	r := run(t, db, contract.Command{Op: "launchStatus", Actor: "user", Fields: map[string]string{"operationId": "id"}})
@@ -101,7 +90,7 @@ func TestModeIsolation(t *testing.T) {
 	}
 }
 
-func TestDispatcherWindowRouting(t *testing.T) {
+func TestDispatcherTargetRouting(t *testing.T) {
 	t.Parallel()
 	db := database(t)
 	tx, err := db.BeginTx(t.Context(), nil)
@@ -110,17 +99,23 @@ func TestDispatcherWindowRouting(t *testing.T) {
 	}
 	defer tx.Rollback()
 	window := "733121D3-745D-4EC1-B107-250296827632"
-	c := contract.Command{Actor: "user", Op: "startDispatcher", Fields: map[string]string{"cwd": t.TempDir(), "windowId": window}}
-	r, e := routedLaunch(t.Context(), tx, c)
+	c := contract.Command{Actor: "user", Op: "startDispatcher", Fields: map[string]string{"cwd": t.TempDir(), "target": window, "host": "agterm"}}
+	rt := testRuntime()
+	rt.Entries[1].Simulation = true
+	r, e := rt.Reserve(t.Context(), tx, c)
 	if e != nil {
 		t.Fatal(e)
 	}
 	var got string
-	if e = tx.QueryRowContext(t.Context(), "SELECT window_id FROM desk_windows WHERE kind='launch' AND id=?", r["operationId"]).Scan(&got); e != nil || got != window {
+	if e = tx.QueryRowContext(t.Context(), "SELECT target FROM desk_routes WHERE kind='launch' AND id=?", r["operationId"]).Scan(&got); e != nil || got != window {
 		t.Fatal(got, e)
 	}
-	c.Fields["windowId"] = "active"
-	if _, e = routedLaunch(t.Context(), tx, c); e == nil || e.Error() != "window_required" {
+	c.Fields["target"] = "active"
+	if _, e = rt.Reserve(t.Context(), tx, c); e == nil || e.Error() != "target_required" {
 		t.Fatal(e)
 	}
+}
+
+func testRuntime() Runtime {
+	return Runtime{host.Registry{Entries: []host.Entry{{ID: "dry", Simulation: true, SessionHost: dry.Host{}}, {ID: "agterm", NeedsTarget: true, SessionHost: agterm.Host{}}}}}
 }

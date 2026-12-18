@@ -114,7 +114,7 @@ func invoke(ctx context.Context, call caller, p parameters) map[string]any {
 
 func failure(code string) map[string]any {
 	switch code {
-	case "launch_disabled", "capacity_reached", "confirmation_required", "invalid_request", "unauthenticated", "forbidden", "not_found", "stale_revision", "duplicate_key", "invalid_transition", "unavailable":
+	case "host_unavailable", "target_required", "launch_disabled", "capacity_reached", "confirmation_required", "invalid_request", "unauthenticated", "forbidden", "not_found", "stale_revision", "duplicate_key", "invalid_transition", "unavailable":
 	default:
 		code = "unavailable"
 	}

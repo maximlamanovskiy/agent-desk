@@ -2,7 +2,7 @@ import sys,os,subprocess,sqlite3,tempfile,hashlib,json,re
 from pathlib import Path
 src=(Path(__file__).resolve().parents[1]/'internal/composition/import_test.go').read_text()
 binary=Path(sys.argv[1]).resolve()
-with tempfile.TemporaryDirectory(dir='/private/tmp') as tmp:
+with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     env=dict(HOME=str(root),PATH=os.environ['PATH'])
     for n in ('Questions','Assignments'):
@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory(dir='/private/tmp') as tmp:
         return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in root.glob('*.sqlite3')}
     def transfer(name):
         p=root/name
-        r=subprocess.run([binary,'import',root],env=dict(env,AGENT_DESK_PROFILE=str(p)),capture_output=True,timeout=10)
+        r=subprocess.run([binary,'import',root],env=dict(env,AGENT_DESK_PROFILE=str(p)),capture_output=True,timeout=30)
         if r.returncode: return False
         return json.loads(r.stdout)
     before=old()

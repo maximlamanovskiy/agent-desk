@@ -10,29 +10,12 @@ import (
 	"strings"
 
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 )
 
-func Reserve(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
-	if c.Actor == "" || c.Actor == "user" || c.Op != "assign" || c.Fields["assignmentId"] == "" {
-		return nil, contract.Fail("forbidden")
-	}
-	return reserve(ctx, tx, c)
-}
-
-func reserve(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
-	mode := os.Getenv("AGENT_DESK_LAUNCH")
-	if mode != "dry" && mode != "agterm" {
-		return nil, contract.Fail("launch_disabled")
-	}
-	if mode == "agterm" {
-		return routedLaunch(ctx, tx, c)
-	}
-	return createLaunch(ctx, tx, c)
-}
-
-func createLaunch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+func createLaunch(ctx context.Context, tx *sql.Tx, c contract.Command, entry host.Entry) (contract.Result, error) {
 	f := c.Fields
-	cwd, err := directory(f["cwd"])
+	cwd, err := directory(f["cwd"], entry.Simulation)
 	if err != nil {
 		return nil, err
 	}
@@ -46,8 +29,8 @@ func createLaunch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract
 		name = f["name"]
 	}
 	id := uuid()
-	mode := launchMode()
-	_, err = tx.ExecContext(ctx, "INSERT INTO desk_launches(id,mode,owner,assignment,cwd,name,detail) VALUES(?,?,?,?,?,?,'reserved')", id, mode, c.Actor, assignment, cwd, name)
+
+	_, err = tx.ExecContext(ctx, "INSERT INTO desk_launches(id,mode,owner,assignment,cwd,name,detail) VALUES(?,?,?,?,?,?,'reserved')", id, entry.ID, c.Actor, assignment, cwd, name)
 	if err != nil {
 		return nil, err
 	}
@@ -61,14 +44,7 @@ func uuid() string {
 	b[8] = b[8]&63 | 128
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
-func launchMode() string {
-	if os.Getenv("AGENT_DESK_LAUNCH") == "agterm" {
-		return "agterm"
-	}
-	return "dry"
-}
-
-func directory(path string) (string, error) {
+func directory(path string, simulation bool) (string, error) {
 	if strings.HasPrefix(path, "~/") {
 		path = filepath.Join(os.Getenv("HOME"), path[2:])
 	}
@@ -80,8 +56,21 @@ func directory(path string) (string, error) {
 	if err != nil || !info.IsDir() {
 		return "", contract.Fail("invalid_request")
 	}
-	if launchMode() == "agterm" && !permitted(cwd) {
+	if !simulation && !permitted(cwd) {
 		return "", contract.Fail("cwd_denied")
 	}
 	return cwd, nil
+}
+
+func (rt Runtime) Reserve(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	e, target, err := rt.route(ctx, tx, c)
+	if err != nil {
+		return nil, err
+	}
+	r, err := createLaunch(ctx, tx, c, e)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO desk_routes(kind,id,host,target) VALUES('launch',?,?,?)", r["operationId"], e.ID, target)
+	return r, err
 }

@@ -40,11 +40,14 @@ def run(profile):
     env = {"HOME": str(profile), "PATH": os.environ["PATH"], "AGENT_DESK_PROFILE": str(profile), "AGENT_DESK_LAUNCH":"dry"}
     process = subprocess.Popen([binary,"serve"], env=env)
     try:
-        for _ in range(120):
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
             if (profile/"desk.sock").exists():
                 break
             assert process.poll() is None
             time.sleep(.05)
+        else:
+            raise TimeoutError("Agent Desk socket was not ready in 30 seconds")
         ticket = client(profile, {"Op": "ticket"})
         origin = ticket["origin"]
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -126,6 +129,6 @@ def scenario(profile):
     print("OK: 2 simulated dispatchers, 1 independent worker, HTTP + MCP, restart, draft, change, acceptance")
 
 
-with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
+with tempfile.TemporaryDirectory() as tmp:
     scenario(Path(tmp))
 

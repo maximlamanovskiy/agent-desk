@@ -10,14 +10,15 @@ import (
 
 var uuid = regexp.MustCompile("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
 var allowed = map[string]string{
-	"reconcileLaunch": "operationId outcome terminalSession",
+	"reconcileLaunch": "operationId outcome reference",
 	"draft":           "questionId expectedRevision draftRevision text",
 	"answer":          "questionId expectedRevision draftRevision text correction",
 	"archive":         "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
 	"grant": "dispatcherId workerId mode assignmentId", "pin": "dispatcherId workerId", "detach": "dispatcherId workerId",
 	"amend": "assignmentId expectedRevision task criterion constraints note", "cancel": "assignmentId expectedRevision note", "transfer": "assignmentId expectedRevision workerId",
 	"previewCleanup": "days", "cleanup": "previewId", "retention": "days",
-	"promoteDispatcher": "sessionId windowId", "startDispatcher": "name cwd windowId", "retry": "messageId",
+	"promoteDispatcher": "sessionId host target", "startDispatcher": "name cwd host target", "retry": "messageId",
+	"focusSession": "sessionId",
 }
 
 func (s *Server) action(w http.ResponseWriter, r *http.Request) {
@@ -90,9 +91,10 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
-		"window_required":    {422, "Откройте Agent Desk в нужном окне agterm через Ctrl+A → Q."},
+		"target_required":    {422, "Откройте панель в нужном окне и повторите запуск."},
+		"host_unavailable":   {422, "Среда недоступна. Проверьте настройки службы."},
 		"cwd_denied":         {422, "Рабочий каталог недоступен для запуска. Выберите каталог в разрешённой папке."},
-		"launch_disabled":    {422, "Запуск окон отключён. Проверьте конфигурацию службы."},
+		"launch_disabled":    {422, "Запуск сессий отключён. Проверьте конфигурацию службы."},
 		"invalid_request":    {400, "Проверьте поля и размер запроса."},
 		"forbidden":          {403, "Действие недоступно. Проверьте владельца и адрес панели."},
 		"unauthenticated":    {401, "Откройте панель заново через Agent Desk."},

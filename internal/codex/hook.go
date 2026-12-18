@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 )
 
 const maxInput = 256 << 10
@@ -30,12 +31,12 @@ type hookEvent struct {
 	CWD    string `json:"cwd"`
 }
 
-func Hook(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error)) error {
+func HookWithLocation(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error), location host.Location) error {
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, maxInput+1))
 	if err != nil {
 		return err
 	}
-	cmd, err := observe(raw)
+	cmd, err := observe(raw, location)
 	if err != nil {
 		return err
 	}
@@ -45,12 +46,12 @@ func Hook(ctx context.Context, call func(context.Context, contract.Command) (con
 	return err
 }
 
-func observe(raw []byte) (contract.Command, error) {
+func observe(raw []byte, location host.Location) (contract.Command, error) {
 	var e hookEvent
 	if len(raw) > maxInput || json.Unmarshal(raw, &e) != nil || !threadPattern.MatchString(e.Thread) {
 		return contract.Command{}, contract.Fail("invalid_request")
 	}
-	fields := connection()
+	fields := connection(location)
 	fields["cwd"] = e.CWD
 	fields["event"] = e.Event
 	fields["turnId"] = e.Turn
@@ -66,18 +67,15 @@ func observe(raw []byte) (contract.Command, error) {
 	return contract.Command{Actor: e.Thread, Op: "observe", Fields: fields, Key: key(e.Thread, "observe", fields)}, nil
 }
 
-func connection() map[string]string {
-	launch := proof()
-	pane, session := os.Getenv("AGTERM_PANE_ID"), os.Getenv("AGTERM_SESSION_ID")
-	terminal := "agterm"
-	if pane == "" {
-		terminal = "rex"
-		pane, session = os.Getenv("REX_BLOCK_ID"), os.Getenv("REX_SESSION_ID")
+func connection(location host.Location) map[string]string {
+	return map[string]string{
+		"agent":        Adapter{}.ID(),
+		"connectionId": os.Getenv("AGENT_DESK_OPERATION_ID") + ":" + location.Surface + ":" + strconv.Itoa(os.Getppid()),
+		"launchId":     proof(),
+		"host":         location.Host,
+		"hostRef":      location.Reference,
+		"surface":      location.Surface,
 	}
-	if pane == "" {
-		terminal = ""
-	}
-	return map[string]string{"agent": "codex", "connectionId": os.Getenv("AGENT_DESK_OPERATION_ID") + ":" + pane + ":" + strconv.Itoa(os.Getppid()), "launchId": launch, "terminal": terminal, "terminalSession": session, "paneId": pane}
 }
 
 func key(actor, op string, fields map[string]string) string {

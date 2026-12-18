@@ -12,7 +12,7 @@ func ConnectedIDs(ctx context.Context, tx *sql.Tx, ids []string) ([]string, erro
 		return nil, err
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT c.thread FROM desk_connections c
- WHERE c.agent='codex' AND c.thread IN (SELECT value FROM json_each(?))
+ WHERE c.thread IN (SELECT value FROM json_each(?))
  AND c.generation=(SELECT max(generation) FROM desk_connections WHERE agent=c.agent AND thread=c.thread)
  AND c.state!='offline' ORDER BY c.thread`, string(encoded))
 	if err != nil {

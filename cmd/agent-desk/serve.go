@@ -13,7 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strings"
+
 	"sync"
 	"time"
 )
@@ -42,7 +42,7 @@ func serve(ctx context.Context, dir string, s socket) error {
 		return err
 	}
 	defer listener.Close()
-	desk := &composition.Desk{RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
+	desk := &composition.Desk{Runtime: runtimeHosts(), RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
 	ui := web.New(desk.Call)
 	desk.Refresh = ui.Refresh
 	h := handler{desk: desk, ui: ui, address: "http://" + listener.Addr().String()}
@@ -124,13 +124,11 @@ func (h handler) jobs(ctx context.Context, db *sql.DB) {
 	}
 }
 func (h handler) deliver(ctx context.Context, db *sql.DB) {
-	remote := os.Getenv("AGENT_DESK_QUEUE")
-	if remote == "local" {
-		remote = ""
-	} else if !strings.HasPrefix(remote, "unix:///") {
+	agent := h.desk.Runtime.Agent
+	if !agent.Enabled() {
 		return
 	}
-	sent, err := messaging.SendNext(ctx, db, remote)
+	sent, err := messaging.SendNext(ctx, db, agent)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot update delivery")
 	}
@@ -140,10 +138,10 @@ func (h handler) deliver(ctx context.Context, db *sql.DB) {
 }
 
 func (h handler) launch(ctx context.Context, db *sql.DB) {
-	if err := sessions.LaunchNext(ctx, db); err != nil {
+	if err := h.desk.LaunchNext(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "launch needs attention")
 	}
-	if changed, e := composition.Reconcile(ctx, db); e != nil {
+	if changed, e := h.desk.Reconcile(ctx, db); e != nil {
 		fmt.Fprintln(os.Stderr, "launch reconciliation failed")
 	} else if changed {
 		h.ui.Refresh()

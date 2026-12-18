@@ -13,6 +13,7 @@ import (
 )
 
 type Desk struct {
+	Runtime           sessions.Runtime
 	inputs            inputs
 	DB                *sql.DB
 	RequireConnection bool
@@ -21,6 +22,9 @@ type Desk struct {
 }
 
 func (d *Desk) Call(ctx context.Context, c contract.Command) (contract.Result, error) {
+	if c.Op == "focusSession" {
+		return d.focus(ctx, c)
+	}
 	c = d.prepare(c)
 	return d.process(ctx, c)
 }
@@ -48,7 +52,7 @@ func (d *Desk) process(ctx context.Context, c contract.Command) (contract.Result
 		return nil, e
 	}
 	if isQuery(c.Op) {
-		r, e := dispatch(ctx, tx, c)
+		r, e := d.dispatch(ctx, tx, c)
 		d.inputs.mark(c, r)
 		return r, e
 	}
@@ -104,10 +108,10 @@ func checkFields(c contract.Command) error {
 func (d *Desk) execute(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 
 	if c.Op == "observe" {
-		return observe(ctx, tx, c)
+		return d.observe(ctx, tx, c)
 	}
 	if c.Op == "previewCleanup" {
-		return dispatch(ctx, tx, c)
+		return d.dispatch(ctx, tx, c)
 	}
 	raw, e := json.Marshal(c)
 	if e != nil {
@@ -122,7 +126,7 @@ func (d *Desk) execute(ctx context.Context, tx *sql.Tx, c contract.Command) (con
 	if d.inputs.confirmed(c) {
 		c.Fields["confirmedChat"] = "true"
 	}
-	result, e = dispatch(ctx, tx, c)
+	result, e = d.dispatch(ctx, tx, c)
 	if e != nil {
 		return nil, e
 	}
@@ -173,8 +177,8 @@ func (d *Desk) mutate(ctx context.Context, tx *sql.Tx, c contract.Command) (cont
 	}
 	return d.execute(ctx, tx, c)
 }
-func observe(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
-	result, e := dispatch(ctx, tx, c)
+func (d *Desk) observe(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	result, e := d.dispatch(ctx, tx, c)
 	if e != nil {
 		return nil, e
 	}

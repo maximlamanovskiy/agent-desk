@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 )
 
 const thread = "12345678-1234-1234-1234-123456789abc"
@@ -58,7 +59,7 @@ func verifyOutput(t *testing.T, output string) {
 
 func TestNoticeCannotSupplyAnswer(t *testing.T) {
 	t.Parallel()
-	cmd, err := observe([]byte(`{"session_id":"` + thread + `","turn_id":"t","hook_event_name":"UserPromptSubmit","prompt":"AGENT_DESK_NOTICE m"}`))
+	cmd, err := observe([]byte(`{"session_id":"`+thread+`","turn_id":"t","hook_event_name":"UserPromptSubmit","prompt":"AGENT_DESK_NOTICE m"}`), host.Location{})
 	if err != nil || cmd.Fields["prompt"] != "" || cmd.Fields["turnId"] != "t" || cmd.Actor != thread {
 		t.Fatalf("notice %v %v", cmd, err)
 	}

@@ -6,7 +6,7 @@ const feedback=byId("feedback")
 const dirty=new Set()
 const locations=new Map()
 let csrf="", source, last="", sequence=0, version=0, writes=0, requested=0
-const windowId=new URLSearchParams(location.search).get("windowId")
+
 let current=location.search
 const section=()=>new URLSearchParams(location.search).get("section")||"sessions"
 
@@ -35,22 +35,22 @@ function recover(){
 function path(){
  const q=new URLSearchParams(location.search)
  q.delete("section")
- q.delete("windowId")
  return "/v1/view/"+encodeURIComponent(section())+"?"+q
 }
 function highlight(){
- if(!windowId)screenNode.querySelectorAll("[data-route]").forEach(form=>form.hidden=true)
+ const context=new URLSearchParams(location.search)
  const session=screenNode.querySelector(".wrap").dataset.session
  for(const a of screenNode.querySelectorAll("a")){
  const u=new URL(a.href)
- if(a.dataset.cursor){const q=new URLSearchParams(location.search);q.set("cursor",a.dataset.cursor);a.search=q.toString()}
+ if(a.dataset.cursor){const q=new URLSearchParams(location.search);q.set("cursor",a.dataset.cursor);u.search=q.toString()}
  if(a.matches("header nav a")&&u.searchParams.get("section")===section())a.setAttribute("aria-current","true")
  if(a.dataset.id){
  const treeCursor=new URLSearchParams(location.search).get("treeCursor");if(treeCursor)u.searchParams.set("treeCursor",treeCursor)
  if(session===a.dataset.id)a.setAttribute("aria-current","true")
  if(section()!=="settings")u.searchParams.set("section",section())
- a.href=u.href
  }
+ for(const field of ["host","target"])if(context.has(field))u.searchParams.set(field,context.get(field))
+ a.href=u.href
  }
 }
 async function load(){
@@ -125,7 +125,6 @@ document.addEventListener("click",e=>{
  e.preventDefault()
  if(!leave())return
  const destination=new URL(a.href)
- if(windowId)destination.searchParams.set("windowId",windowId)
  history.pushState(null,"",destination.href)
  feedback.replaceChildren()
  load()
@@ -168,7 +167,8 @@ document.addEventListener("htmx:configRequest",e=>{
  const form=e.detail.elt
  form.dataset.request ||=crypto.randomUUID()
  e.detail.parameters.requestId=form.dataset.request
- if(windowId && form.matches('[hx-post="/v1/actions/startDispatcher"],[hx-post="/v1/actions/promoteDispatcher"]'))e.detail.parameters.windowId=windowId
+ const host=form.elements.namedItem("host")
+ if(host)e.detail.parameters.target=host.selectedOptions[0]?.dataset.target||""
  e.detail.headers["X-CSRF-Token"]=csrf
 })
 document.addEventListener("htmx:beforeRequest",e=>{

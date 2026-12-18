@@ -4,6 +4,7 @@ import (
 	"agent-desk/internal/codex"
 	"agent-desk/internal/composition"
 	"agent-desk/internal/contract"
+	"agent-desk/internal/platform"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("serve | status | doctor | open [questions|assignments] | overlay [section] | import DIR | mcp | hook | launchd")
+		return errors.New("serve | status | doctor | open [questions|assignments] | overlay [section] | import DIR | mcp | hook | " + serviceCommand)
 	}
 	root, err := profile()
 	if err != nil {
@@ -40,8 +41,8 @@ func run(ctx context.Context, args []string) error {
 		return migrate(ctx, root, args)
 	case "open", "overlay":
 		return show(ctx, client, args)
-	case "launchd":
-		return plist(root)
+	case serviceCommand:
+		return serviceDefinition(root)
 	default:
 		return adapter(ctx, client, args[0])
 	}
@@ -51,9 +52,9 @@ func adapter(ctx context.Context, s socket, cmd string) error {
 	case "mcp":
 		return codex.MCP(ctx, s.call)
 	case "hook":
-		return codex.Hook(ctx, s.call)
+		return codex.HookWithLocation(ctx, s.call, location())
 	case "doctor":
-		return codex.Doctor(ctx, s.call)
+		return codex.DoctorWithHosts(ctx, s.call, diagnostics())
 	case "status":
 		r, err := s.call(ctx, contract.Command{Op: "status"})
 		if err != nil {
@@ -70,7 +71,7 @@ func profile() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		dir = filepath.Join(home, "Library/Application Support/agent-desk")
+		dir = platform.DataDir(home)
 	}
 	if !filepath.IsAbs(dir) {
 		return "", errors.New("profile path must be absolute")

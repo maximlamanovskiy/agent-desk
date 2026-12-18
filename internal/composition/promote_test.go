@@ -8,7 +8,7 @@ import (
 func TestPromoteExistingSession(t *testing.T) {
 	t.Parallel()
 	d := databaseFor(t)
-	cmd := contract.Command{Actor: "user", Op: "promoteDispatcher", Key: "promote", Fields: map[string]string{"sessionId": "a", "windowId": "733121D3-745D-4EC1-B107-250296827632"}}
+	cmd := contract.Command{Actor: "user", Op: "promoteDispatcher", Key: "promote", Fields: map[string]string{"sessionId": "a"}}
 	expectError(t, d, cmd, "forbidden")
 	if _, e := d.Call(t.Context(), contract.Command{Actor: "a", Op: "observe", Key: "1", Fields: map[string]string{"event": "SessionStart", "connectionId": "current"}}); e != nil {
 		t.Fatal(e)

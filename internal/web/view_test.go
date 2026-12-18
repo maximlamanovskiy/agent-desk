@@ -82,3 +82,29 @@ func TestDisconnectedDispatcherHeader(t *testing.T) {
 		t.Fatal("unexpected session group", w.Code)
 	}
 }
+
+func TestSessionLaunchOptions(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, query, want, absent string }{
+		{"no target", "?host=window", "Desktop", "Window"},
+		{"unknown host", "?host=unknown&target=a", "Desktop", "Window"},
+		{"target", "?host=window&target=a%26b", `data-target="a&amp;b" selected`, `value="desktop" data-target`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := loginBrowser(t, New(func(ctx context.Context, c contract.Command) (contract.Result, error) {
+				if c.Fields["host"] != "" || c.Fields["target"] != "" {
+					t.Fatal("panel context reached domain query")
+				}
+				result, err := data(ctx, c)
+				result["hosts"] = []map[string]any{{"id": "window", "label": "Window", "needsTarget": true}, {"id": "desktop", "label": "Desktop", "needsTarget": false}}
+				return result, err
+			}))
+			w := b.send("/v1/view/sessions"+tc.query, nil)
+			html := w.Body.String()
+			if w.Code != 200 || !strings.Contains(html, tc.want) || strings.Contains(html, tc.absent) {
+				t.Fatal(w.Code, html)
+			}
+		})
+	}
+}

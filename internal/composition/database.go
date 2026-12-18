@@ -58,10 +58,15 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if e = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); e != nil {
 		return e
 	}
-	if version > 1 {
+	if version == 1 {
+		if _, e = tx.ExecContext(ctx, sessions.Upgrade); e != nil {
+			return e
+		}
+	}
+	if version > 2 {
 		return fmt.Errorf("unsupported schema %d", version)
 	}
-	for _, s := range []string{schema, assignments.Schema, questions.Schema, messaging.Schema, sessions.Schema, storage.Schema, "PRAGMA user_version=1"} {
+	for _, s := range []string{schema, assignments.Schema, questions.Schema, messaging.Schema, sessions.Schema, storage.Schema, "PRAGMA user_version=2"} {
 		if _, e = tx.ExecContext(ctx, s); e != nil {
 			return e
 		}

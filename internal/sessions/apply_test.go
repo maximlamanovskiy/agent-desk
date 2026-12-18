@@ -36,13 +36,14 @@ func TestEarlyHookRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := event("d", "new", "SessionStart")
+	start.Fields["host"] = "agterm"
 	terminal := "11111111-1111-4111-8111-111111111111"
-	start.Fields["terminalSession"], start.Fields["paneId"], start.Fields["launchId"] = terminal, "pane", "marker"
+	start.Fields["hostRef"], start.Fields["surface"], start.Fields["launchId"] = terminal, "pane", "marker"
 	run(t, db, start)
 	if err = Recover(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	run(t, db, contract.Command{Actor: "user", Op: "reconcileLaunch", Fields: map[string]string{"operationId": "id", "outcome": "found", "terminalSession": terminal}})
+	run(t, db, contract.Command{Actor: "user", Op: "reconcileLaunch", Fields: map[string]string{"operationId": "id", "outcome": "found", "reference": terminal}})
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +53,7 @@ func TestEarlyHookRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := Apply(ctx, tx, cmd)
+	r, err := testRuntime().Apply(ctx, tx, cmd)
 	if err != nil || r["registerDispatcher"] != "d" {
 		t.Fatal(r, err)
 	}

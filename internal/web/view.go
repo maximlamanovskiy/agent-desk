@@ -27,11 +27,14 @@ func render(w http.ResponseWriter, name string, value any) {
 
 func (s *Server) view(w http.ResponseWriter, r *http.Request) {
 	section := r.PathValue("section")
-	f, err := params(r.URL.Query(), "sessionId topicId questionId cursor archived treeCursor noticeCursor")
+	f, err := params(r.URL.Query(), "sessionId topicId questionId cursor archived treeCursor noticeCursor host target")
 	if err != nil {
 		failure(w, err, "")
 		return
 	}
+	host, target := f["host"], f["target"]
+	delete(f, "host")
+	delete(f, "target")
 	revision, _ := s.snapshot()
 	page, err := s.read(r.Context(), section, f)
 	if err != nil {
@@ -39,6 +42,9 @@ func (s *Server) view(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("X-Desk-Version", strconv.FormatUint(revision, 10))
+	page["hosts"] = availableHosts(page["hosts"], host, target)
+	page["panelHost"] = host
+	page["panelTarget"] = target
 	render(w, "page", page)
 }
 
@@ -125,4 +131,16 @@ func sectionCommand(section string, f map[string]string) contract.Command {
 		cmd.Fields = nil
 	}
 	return cmd
+}
+
+func availableHosts(value any, host, target string) []map[string]any {
+	options, _ := value.([]map[string]any)
+	var available []map[string]any
+	for _, option := range options {
+		if option["needsTarget"] == true && (option["id"] != host || target == "") {
+			continue
+		}
+		available = append(available, option)
+	}
+	return available
 }
