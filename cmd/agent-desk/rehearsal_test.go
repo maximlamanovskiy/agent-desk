@@ -69,7 +69,7 @@ func TestAssignmentAcrossRestart(t *testing.T) {
 	r.review(dispatcher, worker, a)
 	r.contains("assignments", "no screenshots")
 	r.contains("sessions", "Thread")
-	r.contains("settings", "Хранение технических событий")
+	r.contains("settings", "Technical event retention")
 }
 
 func (r *rehearsal) resolve(worker string) {

@@ -1,8 +1,8 @@
-# Agent Desk · Матрица требований
+# Agent Desk · Requirements matrix
 
-[Спецификация](spec.md). Обе оси перечисляют все 27 требований разделов 1–6. Каждая строка охватывает условия соответствующего пункта целиком. Из 351 пары для 151 приведены связи или пробелы. N означает, что выполнение одного правила не меняет условий и результата другого. S обозначает совместное действие. Знак ? отмечает открытый вопрос. Прочерк исключает повтор пары.
+Both axes list all 27 requirements in sections 1–6 of the [specification](spec.md). Each row covers the entire requirement. Of the 351 pairs, 151 have documented interactions or gaps. N means that applying one requirement leaves the conditions and outcome of the other unchanged. S indicates an interaction. A question mark indicates an open issue. A dash omits a duplicate pair or a comparison with itself.
 
-|Правило|[1.1](spec.md#c1-1)|[1.2](spec.md#c1-2)|[1.3](spec.md#c1-3)|[1.4](spec.md#c1-4)|[1.5](spec.md#c1-5)|[1.6](spec.md#c1-6)|[2.1](spec.md#c2-1)|[2.2](spec.md#c2-2)|[2.3](spec.md#c2-3)|[2.4](spec.md#c2-4)|[2.5](spec.md#c2-5)|[3.1](spec.md#c3-1)|[3.2](spec.md#c3-2)|[3.3](spec.md#c3-3)|[3.4](spec.md#c3-4)|[3.5](spec.md#c3-5)|[4.1](spec.md#c4-1)|[4.2](spec.md#c4-2)|[4.3](spec.md#c4-3)|[4.4](spec.md#c4-4)|[5.1](spec.md#c5-1)|[5.2](spec.md#c5-2)|[5.3](spec.md#c5-3)|[5.4](spec.md#c5-4)|[6.1](spec.md#c6-1)|[6.2](spec.md#c6-2)|[6.3](spec.md#c6-3)|
+|Requirement|[1.1](spec.md#c1-1)|[1.2](spec.md#c1-2)|[1.3](spec.md#c1-3)|[1.4](spec.md#c1-4)|[1.5](spec.md#c1-5)|[1.6](spec.md#c1-6)|[2.1](spec.md#c2-1)|[2.2](spec.md#c2-2)|[2.3](spec.md#c2-3)|[2.4](spec.md#c2-4)|[2.5](spec.md#c2-5)|[3.1](spec.md#c3-1)|[3.2](spec.md#c3-2)|[3.3](spec.md#c3-3)|[3.4](spec.md#c3-4)|[3.5](spec.md#c3-5)|[4.1](spec.md#c4-1)|[4.2](spec.md#c4-2)|[4.3](spec.md#c4-3)|[4.4](spec.md#c4-4)|[5.1](spec.md#c5-1)|[5.2](spec.md#c5-2)|[5.3](spec.md#c5-3)|[5.4](spec.md#c5-4)|[6.1](spec.md#c6-1)|[6.2](spec.md#c6-2)|[6.3](spec.md#c6-3)|
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 |[1.1](spec.md#c1-1)|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|
 |[1.2](spec.md#c1-2)|S|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|—|
@@ -32,70 +32,70 @@
 |[6.2](spec.md#c6-2)|S|N|S|N|N|S|S|N|N|N|N|S|N|N|N|N|S|S|N|N|N|N|N|N|S|—|—|
 |[6.3](spec.md#c6-3)|S|N|N|N|S|N|N|N|N|S|N|N|N|N|N|N|S|S|N|N|N|N|N|N|S|S|—|
 
-SHA-256 спецификации `4c484596ae4cd7b0a5f8279a5a2d5c5a2b7f6a878882106bcf666e8234b2f94d`.
+Specification SHA-256 `801c079b8e1eb48dbfc340eb6bc267205f174c7bea60c3a6751fcecfc30600dc`.
 
-## Связи
+## Interactions
 
-Каждая запись относится к каждой указанной паре отдельно.
+Each entry applies separately to each pair it lists.
 
-- [1.2](spec.md#c1-2) × [1.1](spec.md#c1-1) — При регистрации самостоятельного диалога диспетчер не требуется.
-- [1.3](spec.md#c1-3) × [1.2](spec.md#c1-2) — Запуск диспетчера не переводит самостоятельные сессии под его управление.
-- [1.4](spec.md#c1-4) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3) — Дерево показывает одну строку для каждого диалога в группе, соответствующей его роли.
-- [1.5](spec.md#c1-5) × [1.1](spec.md#c1-1), [1.4](spec.md#c1-4) — События обновляют состояние в существующей строке. Позднее закрытие старого подключения не меняет новое.
-- [1.6](spec.md#c1-6) × [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Диспетчеры образуют отдельные группы одного уровня.
-- [2.1](spec.md#c2-1) × [1.6](spec.md#c1-6) — Запуск исполнителя не создаёт диспетчера.
-- [2.1](spec.md#c2-1) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Новый исполнитель регистрируется под создавшим его диспетчером, без права создавать диспетчеров.
-- [2.2](spec.md#c2-2) × [2.1](spec.md#c2-1) — Создание нового исполнителя не даёт прав на ранее открытые сессии.
-- [2.2](spec.md#c2-2) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — При подключении меняется группа существующей строки. Второй диспетчер не получает исполнителя.
-- [2.3](spec.md#c2-3) × [2.1](spec.md#c2-1) — Правила для созданного окна пока предложены в В1 и В8.
-- [2.3](spec.md#c2-3) × [1.2](spec.md#c1-2), [1.4](spec.md#c1-4), [2.2](spec.md#c2-2) — По завершении разовой работы строка возвращается в самостоятельную группу. Закрепление сохраняет единственного диспетчера.
-- [2.4](spec.md#c2-4) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3) — Адрес диалога сохраняет смысл при смене группы. Отправка сообщения сама по себе не передаёт управление.
-- [2.5](spec.md#c2-5) × [1.3](spec.md#c1-3), [1.4](spec.md#c1-4), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3) — При действующей связи смена владельца исключена, включая закреплённые сессии.
-- [3.1](spec.md#c3-1) × [1.4](spec.md#c1-4) — Передача задачи сама по себе не подтверждает начало работы. Дерево отражает назначение.
-- [3.1](spec.md#c3-1) × [2.3](spec.md#c2-3) — В5 оставляет открытым способ передачи при ручном отключении от активного поручения. Снятие закрепления само по себе поручение не меняет.
-- [3.1](spec.md#c3-1) × [2.4](spec.md#c2-4) — Подтверждение получения переводит поручение в «Передано». Начало работы подтверждается отдельно.
-- [3.1](spec.md#c3-1) × [2.5](spec.md#c2-5) — Задача поступает от единственного управляющего диспетчера.
-- [3.1](spec.md#c3-1) × [1.3](spec.md#c1-3), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2) — Задачу ведёт один диспетчер в рамках предоставленных полномочий.
-- [3.2](spec.md#c3-2) × [2.4](spec.md#c2-4) — Уведомление адресовано действующему диспетчеру.
-- [3.2](spec.md#c3-2) × [2.5](spec.md#c2-5) — Изменения получает текущий диспетчер.
-- [3.2](spec.md#c3-2) × [1.2](spec.md#c1-2), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3), [3.1](spec.md#c3-1) — Прямое изменение условий не передаёт исполнителя другому диспетчеру и не означает приёмки.
-- [3.3](spec.md#c3-3) × [1.1](spec.md#c1-1), [1.4](spec.md#c1-4), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3), [3.1](spec.md#c3-1) — Потеря связи не завершает поручение и не освобождает исполнителя для второго диспетчера.
-- [3.3](spec.md#c3-3) × [2.4](spec.md#c2-4), [3.2](spec.md#c3-2) — Обновлённые условия доступны после возвращения адресата. До получения сохраняется статус ожидания.
-- [3.3](spec.md#c3-3) × [1.5](spec.md#c1-5), [2.5](spec.md#c2-5) — Потеря связи видна в панели и не меняет владельца.
-- [3.4](spec.md#c3-4) × [1.5](spec.md#c1-5), [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3) — Подтверждение начала переводит поручение в работу. Отчёт относится к текущим условиям поручения. Состояние соединения и подтверждение получения отчёта учитываются отдельно.
-- [3.5](spec.md#c3-5) × [2.3](spec.md#c2-3) — Приёмка завершает разовую связь. Ручное отключение до приёмки рассматривается в В5.
-- [3.5](spec.md#c3-5) × [2.4](spec.md#c2-4), [2.5](spec.md#c2-5), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3), [3.4](spec.md#c3-4) — После получения отчёта решение о приёмке принимает действующий диспетчер по текущим условиям.
-- [4.1](spec.md#c4-1) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Вопросы всех подключённых сессий видны вместе независимо от роли и группы.
-- [4.1](spec.md#c4-1) × [3.1](spec.md#c3-1), [3.3](spec.md#c3-3) — Ожидание ответа может остановить выполнение, но само по себе не закрывает поручение.
-- [4.1](spec.md#c4-1) × [1.5](spec.md#c1-5), [3.4](spec.md#c3-4) — Агент может задать вопрос в ходе работы. Приоритет вопроса не задаёт техническое состояние сессии.
-- [4.2](spec.md#c4-2) × [3.2](spec.md#c3-2) — Если ответ меняет задачу, обновление получает диспетчер.
-- [4.2](spec.md#c4-2) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [2.4](spec.md#c2-4), [4.1](spec.md#c4-1) — Ответ из любого канала относится к карточке конкретного диалога.
-- [4.3](spec.md#c4-3) × [3.2](spec.md#c3-2), [4.1](spec.md#c4-1) — Явное решение учитывается после сопоставления с вопросом. Уточнение не меняет условий.
-- [4.3](spec.md#c4-3) × [2.4](spec.md#c2-4), [4.2](spec.md#c4-2) — Оба канала сохраняют ответы. Явная поправка меняет решение, при противоречии действие ждёт уточнения по 4.3.
-- [4.4](spec.md#c4-4) × [2.4](spec.md#c2-4), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3) — Защищённый обмен не попадает в очередь обычных вопросов и историю ответов.
-- [5.1](spec.md#c5-1) × [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.3](spec.md#c3-3), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3) — Доступность очистки ограничена защищёнными данными из 5.4.
-- [5.2](spec.md#c5-2) × [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3), [5.1](spec.md#c5-1) — Архивирование меняет видимость решённой темы и сохраняет историю. Удаление выполняется отдельно.
-- [5.3](spec.md#c5-3) × [5.1](spec.md#c5-1), [5.2](spec.md#c5-2) — Предпросмотр относится к удалению данных через настройки. Архивирование не удаляет данные.
-- [5.4](spec.md#c5-4) × [2.3](spec.md#c2-3), [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3), [3.4](spec.md#c3-4), [3.5](spec.md#c3-5) — Сведения об активной работе и сообщения без подтверждения защищены до завершения соответствующего процесса.
-- [5.4](spec.md#c5-4) × [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3), [5.1](spec.md#c5-1), [5.2](spec.md#c5-2), [5.3](spec.md#c5-3) — Открытые обсуждения и черновики исключены из состава очистки даже при наличии архивной истории.
-- [6.1](spec.md#c6-1) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4), [1.5](spec.md#c1-5), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2), [2.4](spec.md#c2-4), [3.3](spec.md#c3-3), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [5.1](spec.md#c5-1) — Доступ к операции через панель сохраняется вне терминала при подключённом агенте.
-- [6.2](spec.md#c6-2) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [1.6](spec.md#c1-6), [2.1](spec.md#c2-1), [3.1](spec.md#c3-1), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [6.1](spec.md#c6-1) — Плагин предоставляет роли и работу с вопросами Codex независимо от терминала.
-- [6.3](spec.md#c6-3) × [1.1](spec.md#c1-1), [1.5](spec.md#c1-5), [2.4](spec.md#c2-4), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [6.1](spec.md#c6-1), [6.2](spec.md#c6-2) — Подключение другого типа агента сохраняет регистрацию, события и обмен сообщениями Codex.
-- [3.5](spec.md#c3-5) × [1.4](spec.md#c1-4) — после приёмки разового поручения ранее самостоятельная сессия без закрепления возвращается в самостоятельную группу по 2.3.
-- [3.4](spec.md#c3-4) × [2.3](spec.md#c2-3) — В5 оставляет открытым выбор получателя отчёта после ручного отключения.
+- [1.2](spec.md#c1-2) × [1.1](spec.md#c1-1) — An independent conversation can register without a dispatcher.
+- [1.3](spec.md#c1-3) × [1.2](spec.md#c1-2) — Starting a dispatcher leaves independent sessions under the user’s control.
+- [1.4](spec.md#c1-4) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3) — The tree shows one row per conversation in the group that matches its role.
+- [1.5](spec.md#c1-5) × [1.1](spec.md#c1-1), [1.4](spec.md#c1-4) — Events update the existing row. A late close event from an old connection leaves the new one intact.
+- [1.6](spec.md#c1-6) × [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Dispatchers head separate groups at the same level.
+- [2.1](spec.md#c2-1) × [1.6](spec.md#c1-6) — Launching a worker creates no dispatcher.
+- [2.1](spec.md#c2-1) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — A new worker registers under the dispatcher that started it. The worker cannot create dispatchers.
+- [2.2](spec.md#c2-2) × [2.1](spec.md#c2-1) — Creating a worker grants no control over previously opened sessions.
+- [2.2](spec.md#c2-2) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Linking moves the existing row to another group. A second dispatcher cannot claim the worker.
+- [2.3](spec.md#c2-3) × [2.1](spec.md#c2-1) — Q1 and Q8 propose rules for the newly created window.
+- [2.3](spec.md#c2-3) × [1.2](spec.md#c1-2), [1.4](spec.md#c1-4), [2.2](spec.md#c2-2) — After a one-time assignment, the row returns to the independent group. Pinning keeps the session with a single dispatcher.
+- [2.4](spec.md#c2-4) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3) — A conversation keeps its address when it changes groups. Sending a message alone transfers no control.
+- [2.5](spec.md#c2-5) × [1.3](spec.md#c1-3), [1.4](spec.md#c1-4), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3) — Ownership cannot change while the link is active. This includes pinned sessions.
+- [3.1](spec.md#c3-1) × [1.4](spec.md#c1-4) — The tree shows the assignment. The handoff alone does not confirm that work has started.
+- [3.1](spec.md#c3-1) × [2.3](spec.md#c2-3) — Q5 leaves the transfer procedure open when a user manually disconnects a session with an active assignment. Unpinning alone leaves the assignment unchanged.
+- [3.1](spec.md#c3-1) × [2.4](spec.md#c2-4) — Acknowledgment moves the assignment to “Delivered”. The worker separately confirms the start of work.
+- [3.1](spec.md#c3-1) × [2.5](spec.md#c2-5) — The task comes from the sole dispatcher in charge.
+- [3.1](spec.md#c3-1) × [1.3](spec.md#c1-3), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2) — One dispatcher manages the task within the authority granted.
+- [3.2](spec.md#c3-2) × [2.4](spec.md#c2-4) — The notification goes to the current dispatcher.
+- [3.2](spec.md#c3-2) × [2.5](spec.md#c2-5) — The current dispatcher receives the changes.
+- [3.2](spec.md#c3-2) × [1.2](spec.md#c1-2), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3), [3.1](spec.md#c3-1) — A direct change to the terms neither transfers the worker to another dispatcher nor signifies acceptance.
+- [3.3](spec.md#c3-3) × [1.1](spec.md#c1-1), [1.4](spec.md#c1-4), [2.2](spec.md#c2-2), [2.3](spec.md#c2-3), [3.1](spec.md#c3-1) — If the connection drops, the assignment remains open and the worker remains unavailable to a second dispatcher.
+- [3.3](spec.md#c3-3) × [2.4](spec.md#c2-4), [3.2](spec.md#c3-2) — The recipient can see the updated terms on return. Delivery stays pending until receipt.
+- [3.3](spec.md#c3-3) × [1.5](spec.md#c1-5), [2.5](spec.md#c2-5) — The panel shows the disconnection. Ownership stays the same.
+- [3.4](spec.md#c3-4) × [1.5](spec.md#c1-5), [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3) — Start confirmation moves the assignment to “In progress”. The report covers the current terms. Agent Desk tracks connection status and acknowledgment of the report separately.
+- [3.5](spec.md#c3-5) × [2.3](spec.md#c2-3) — Acceptance ends the one-time link. Q5 covers manual disconnection before acceptance.
+- [3.5](spec.md#c3-5) × [2.4](spec.md#c2-4), [2.5](spec.md#c2-5), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3), [3.4](spec.md#c3-4) — After receiving the report, the current dispatcher decides whether to accept the result under the current terms.
+- [4.1](spec.md#c4-1) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4) — Questions from all connected sessions appear together regardless of role or group.
+- [4.1](spec.md#c4-1) × [3.1](spec.md#c3-1), [3.3](spec.md#c3-3) — Waiting for an answer can pause work while the assignment stays open.
+- [4.1](spec.md#c4-1) × [1.5](spec.md#c1-5), [3.4](spec.md#c3-4) — An agent can ask a question during work. Question priority is independent of session status.
+- [4.2](spec.md#c4-2) × [3.2](spec.md#c3-2) — If an answer changes the task, the dispatcher receives the update.
+- [4.2](spec.md#c4-2) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [2.4](spec.md#c2-4), [4.1](spec.md#c4-1) — Replies from either channel belong to the card for a specific conversation.
+- [4.3](spec.md#c4-3) × [3.2](spec.md#c3-2), [4.1](spec.md#c4-1) — The agent applies an explicit decision after matching it to a question. A request for clarification leaves the terms unchanged.
+- [4.3](spec.md#c4-3) × [2.4](spec.md#c2-4), [4.2](spec.md#c4-2) — Both channels retain replies. An explicit correction changes the decision. When replies conflict, the action waits for clarification under 4.3.
+- [4.4](spec.md#c4-4) × [2.4](spec.md#c2-4), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3) — Secure exchanges stay out of the ordinary question queue and answer history.
+- [5.1](spec.md#c5-1) × [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.3](spec.md#c3-3), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3) — Cleanup excludes the data protected under 5.4.
+- [5.2](spec.md#c5-2) × [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3), [5.1](spec.md#c5-1) — Archiving changes where a resolved topic appears and preserves its history. Deletion is a separate action.
+- [5.3](spec.md#c5-3) × [5.1](spec.md#c5-1), [5.2](spec.md#c5-2) — The preview covers deletion in Settings. Archiving preserves the data.
+- [5.4](spec.md#c5-4) × [2.3](spec.md#c2-3), [2.4](spec.md#c2-4), [3.1](spec.md#c3-1), [3.2](spec.md#c3-2), [3.3](spec.md#c3-3), [3.4](spec.md#c3-4), [3.5](spec.md#c3-5) — Agent Desk protects active work records and unacknowledged messages until the corresponding process ends.
+- [5.4](spec.md#c5-4) × [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [4.3](spec.md#c4-3), [5.1](spec.md#c5-1), [5.2](spec.md#c5-2), [5.3](spec.md#c5-3) — Cleanup excludes open discussions and drafts even when archived history exists.
+- [6.1](spec.md#c6-1) × [1.1](spec.md#c1-1), [1.2](spec.md#c1-2), [1.3](spec.md#c1-3), [1.4](spec.md#c1-4), [1.5](spec.md#c1-5), [2.1](spec.md#c2-1), [2.2](spec.md#c2-2), [2.4](spec.md#c2-4), [3.3](spec.md#c3-3), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [5.1](spec.md#c5-1) — With an agent connected, the operation remains available through the panel outside the terminal.
+- [6.2](spec.md#c6-2) × [1.1](spec.md#c1-1), [1.3](spec.md#c1-3), [1.6](spec.md#c1-6), [2.1](spec.md#c2-1), [3.1](spec.md#c3-1), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [6.1](spec.md#c6-1) — The plugin provides Codex roles and question handling independently of the terminal.
+- [6.3](spec.md#c6-3) × [1.1](spec.md#c1-1), [1.5](spec.md#c1-5), [2.4](spec.md#c2-4), [4.1](spec.md#c4-1), [4.2](spec.md#c4-2), [6.1](spec.md#c6-1), [6.2](spec.md#c6-2) — Adding another agent type preserves Codex registration, events and messaging.
+- [3.5](spec.md#c3-5) × [1.4](spec.md#c1-4) — After acceptance of a one-time assignment, a previously independent session without a pin returns to the independent group under 2.3.
+- [3.4](spec.md#c3-4) × [2.3](spec.md#c2-3) — Q5 leaves open who receives the report after manual disconnection.
 
-- [2.3](spec.md#c2-3) × [1.1](spec.md#c1-1) — При возобновлении сохраняется закрепление.
-- [2.3](spec.md#c2-3) × [1.5](spec.md#c1-5) — При потере связи привязка к диспетчеру сохраняется.
-- [6.1](spec.md#c6-1) × [2.3](spec.md#c2-3) — Смена терминала не отменяет закрепления.
-- [4.3](spec.md#c4-3) × [3.4](spec.md#c3-4) — Ожидание уточнения не меняет этап поручения.
-- [3.1](spec.md#c3-1) × [1.1](spec.md#c1-1) — После повторного подключения сохраняется текущая версия поручения или обсуждения.
-- [3.2](spec.md#c3-2) × [1.1](spec.md#c1-1) — После повторного подключения сохраняется текущая версия поручения или обсуждения.
-- [3.4](spec.md#c3-4) × [1.1](spec.md#c1-1) — После повторного подключения сохраняется текущая версия поручения или обсуждения.
-- [3.5](spec.md#c3-5) × [1.1](spec.md#c1-1) — После повторного подключения сохраняется текущая версия поручения или обсуждения.
-- [4.3](spec.md#c4-3) × [1.1](spec.md#c1-1) — После повторного подключения сохраняется текущая версия поручения или обсуждения.
-- [3.4](spec.md#c3-4) × [2.1](spec.md#c2-1) — Проверка и доработка занимают место в пределах одной задачи. Приёмка его освобождает.
-- [3.5](spec.md#c3-5) × [2.1](spec.md#c2-1) — Проверка и доработка занимают место в пределах одной задачи. Приёмка его освобождает.
+- [2.3](spec.md#c2-3) × [1.1](spec.md#c1-1) — The pin persists when the session resumes.
+- [2.3](spec.md#c2-3) × [1.5](spec.md#c1-5) — The link to the dispatcher persists when the connection drops.
+- [6.1](spec.md#c6-1) × [2.3](spec.md#c2-3) — Switching terminals preserves the pin.
+- [4.3](spec.md#c4-3) × [3.4](spec.md#c3-4) — The assignment stage stays the same while the agent waits for clarification.
+- [3.1](spec.md#c3-1) × [1.1](spec.md#c1-1) — Reconnecting preserves the current version of the assignment or discussion.
+- [3.2](spec.md#c3-2) × [1.1](spec.md#c1-1) — Reconnecting preserves the current version of the assignment or discussion.
+- [3.4](spec.md#c3-4) × [1.1](spec.md#c1-1) — Reconnecting preserves the current version of the assignment or discussion.
+- [3.5](spec.md#c3-5) × [1.1](spec.md#c1-1) — Reconnecting preserves the current version of the assignment or discussion.
+- [4.3](spec.md#c4-3) × [1.1](spec.md#c1-1) — Reconnecting preserves the current version of the assignment or discussion.
+- [3.4](spec.md#c3-4) × [2.1](spec.md#c2-1) — Review and rework occupy a slot for the task. Acceptance releases it.
+- [3.5](spec.md#c3-5) × [2.1](spec.md#c2-1) — Review and rework occupy a slot for the task. Acceptance releases it.
 
-## Границы проверки
+## Review scope
 
-Единица сравнения — пронумерованный пункт. Для составных пунктов, включая 3.2 и 3.4, отдельные действия ещё не сопоставлены попарно. Отметки N предварительные. Матрица служит для обсуждения.
+The matrix compares numbered requirements. For compound requirements, including 3.2 and 3.4, the review has yet to compare individual actions in pairs. N entries are provisional. The matrix is for discussion.

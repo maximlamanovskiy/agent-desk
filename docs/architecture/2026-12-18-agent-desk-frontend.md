@@ -1,5 +1,5 @@
 ---
-title: "Agent Desk · Панель управления"
+title: "Agent Desk · Dashboard"
 type: frontend-design
 status: draft
 updated: 2026-12-18
@@ -8,47 +8,47 @@ related_design: 2026-12-18-agent-desk-backend.md
 contracts: ["2026-12-18-agent-desk-backend.md#api"]
 ---
 
-# Agent Desk · Панель управления
+# Agent Desk · Dashboard
 
-[Требования](../specs/agent-desk/spec.md) · [Макет](../specs/agent-desk/prototype.html) · [Контракты v1](2026-12-18-agent-desk-backend.md#api)
+[Requirements](../specs/agent-desk/spec.md) · [Prototype](../specs/agent-desk/prototype.html) · [v1 contracts](2026-12-18-agent-desk-backend.md#api)
 
-## 1. Задача
+## 1. Purpose
 
-Пользователь разбирает вопросы всех агентов, открывает конкретный диалог и проверяет ход поручения. Правила работы определяет [спецификация](../specs/agent-desk/spec.md). Макет задаёт компоновку. В выпуске действия демонстрации заменяют события исполнителя, пользователя и диспетчера. Пользователь не может выдать собственное действие за отчёт исполнителя.
+The user reviews questions from all agents, opens a specific conversation and checks assignment progress. The [specification](../specs/agent-desk/spec.md) defines the rules. The prototype defines the layout. In the release, events from the worker, user and dispatcher replace simulated actions. Users cannot present their own actions as worker reports.
 
-## 2. Состав
+## 2. Components
 
-Go html/template формирует общий каркас и фрагменты. HTMX из встроенных ресурсов запрашивает фрагменты, обычный JavaScript управляет подпиской SSE, фокусом и несохранённым вводом. Сборка не требует Node.js и загрузки ресурсов с CDN. Svelte потребовал бы отдельной цепочки сборки. Обратная сторона выбранного решения — при замене HTML нужно явно защищать состояние формы.
+Go's html/template renders the page shell and fragments. Bundled HTMX requests the fragments. Plain JavaScript manages the SSE subscription, focus and unsaved input. The build requires neither Node.js nor resources from a CDN. Svelte would require a separate build process. The chosen design requires explicit protection of form state when replacing HTML.
 
-## 3. Навигация
+## 3. Navigation
 
-| Раздел | Содержание и доступные действия |
+| Section | Contents and actions |
 |---|---|
-| Сессии | Группы диспетчеров и самостоятельные диалоги. В строке имя, состояние подключения, счётчик ожидающих вопросов и выбранный диалог. Справа задача, этап, последний отчёт, срок и препятствия |
-| Вопросы | Общая очередь или фильтр по агенту. Сначала остановленная работа, затем решения до следующего шага и отложенные ответы. Внутри группы первыми показывать самые старые вопросы |
-| Поручения | Исполнитель, критерий и его версия, этап, отметка просрочки, ограничения и история. Переход к связанному вопросу сохраняет фильтры, прокрутку и фокус при возврате |
-| История | Исходный ответ, источник, время, решение, ограничения и поправки. Отдельно доступны архив и восстановление темы |
-| Настройки | Размер хранилища и объём данных, срок хранения технических событий, состав разового удаления и подтверждение |
+| Sessions | Dispatcher groups and independent conversations. Rows show the name, connection state, pending question count and selected conversation. The right pane shows the task, stage, latest report, deadline and blockers |
+| Questions | Shared queue with an optional agent filter. Show blocked work first, then decisions needed before the next step, then deferred answers. Show the oldest questions first in each group |
+| Assignments | Worker, criterion and revision, stage, overdue indicator, constraints and history. Restore filters, scroll position and focus when the user returns from a linked question |
+| History | Original answer, source, time, decision, limitations and amendments. Separate actions archive and restore topics |
+| Settings | Storage size, data volume, technical event retention period, records selected for one-time deletion and confirmation |
 
-Сохранить вход «Вопросы агентов» по Ctrl+A → Q и отдельную команду «Поручения». Обычный запуск открывает дерево сессий. При узком окне дерево можно свернуть. Переход между разделами не прерывает работу агентов. В браузере доступен тот же интерфейс. Нет встроенной эмуляции терминала.
+Keep the Ctrl+A → Q shortcut for Agent Questions and a separate Assignments command. Normal startup opens the session tree. Users can collapse the tree in narrow windows. Agents continue working when the user switches sections. The browser provides the same interface. The dashboard has no built-in terminal emulator.
 
-## 4. Состояние
+## 4. State
 
-Сервер владеет данными. Клиент хранит выбранные идентификаторы, фильтры, раскрытые темы, прокрутку и несохранённый текст в памяти страницы. Состояние сессии, этап поручения и важность вопроса отображаются отдельно. В частности, «В работе» совместимо с «Ждёт ответа». Цвет дублируется текстом. Управление доступно с клавиатуры, обновление списка не крадёт фокус.
+The server owns the data. The client keeps selected IDs, filters, expanded topics, scroll position and unsaved text in page memory. Display session state, assignment stage and question priority separately. For example, “In progress” can coexist with “Awaiting answer”. Pair color indicators with text. Support keyboard controls and preserve focus during list updates.
 
-При потере SSE показать время последнего обновления, сохранить ввод и предложить повтор. При восстановлении перечитать изменённые разделы. После reset перечитать весь текущий экран. Сверять версии до замены узла. Пустая очередь, отсутствие совпадений фильтра и отсутствие связи имеют отдельные сообщения. При отсутствии надёжного адреса скрыть действия над окном с объяснением причины.
+If the SSE connection fails, show the last update time, retain input and offer a retry. Reload changed sections on reconnection. After reset, reload the entire current screen. Compare versions before replacing a node. Use separate messages for an empty queue, no filter matches and a lost connection. If the window address is uncertain, hide window actions and explain why.
 
-## 5. Запросы
+## 5. Requests
 
-Разделы читаются через GET /v1/view/{section}. Для действий использовать POST /v1/actions/{operation} по [контракту сервера](2026-12-18-agent-desk-backend.md#api). При 202 показывать ход операции до конечного результата, проверять его по operationId после уведомления или при ручном обновлении. При 409 загрузить текущую версию рядом с локальным вводом. Не повторять устаревший выбор молча. При 401 предложить открыть панель заново, при 403 объяснить ограничение. Для 422 сохранить поля и указать ошибку. При неизвестном результате повторять только с прежним requestId.
+Read sections through `GET /v1/view/{section}`. For actions, use `POST /v1/actions/{operation}` according to the [server contract](2026-12-18-agent-desk-backend.md#api). For 202, show progress until the operation finishes. Check the result by operationId after a notification or manual refresh. For 409, display the current revision beside local input. Never silently retry a stale choice. For 401, prompt the user to reopen the dashboard. For 403, explain the restriction. For 422, retain field values and identify the error. If the outcome is unknown, retry only with the original requestId.
 
-## 6. Основные сценарии
+## 6. Main workflows
 
-1. **Ответ.** Выбор варианта переносит его в редактируемое поле. Рекомендация отмечена отдельно. Сохранять черновик с версией. Отправка доступна после подтверждения сохранения. До обработки показать «Отправлено». После решения переместить карточку в историю. Уточнение оставляет её открытой. Если ответ пришёл из чата при несохранённом вводе, сохранить местный текст и предложить скопировать его. При неоднозначном происхождении предложить подтверждение в панели.
-2. **Подключение.** Показать диалог, диспетчера и задачу. По умолчанию выбран один раз. Закрепление требует явного выбора. При конфликте показать текущего владельца. Смена адреса обновляет строку без повторного назначения.
-3. **Прямое указание.** Отметить старое и новое условие, автора и подтверждение получения. До отчёта по актуальному критерию прежний результат остаётся в истории. При возврате на доработку показать причину. После приёмки обновить дерево согласно типу связи.
-4. **Очистка.** Автоматическую очистку из В3 предлагать выключенной. Разовый просмотр показывает период, число записей, объём и исключения. Отмена ничего не меняет. При изменении состава запросить новый просмотр. После завершения отдельно показать объём удалённых данных и размер файла.
+1. **Answer.** Choosing an option copies it into an editable field. Mark the recommendation separately. Save the draft with a revision. Enable submission after the server confirms the save. Show “Sent” until processing finishes. Move the card to history after a decision. A clarification leaves it open. If a chat answer arrives while local changes are unsaved, retain the local text and offer to copy it. If the source is unclear, offer confirmation in the dashboard.
+2. **Connect.** Show the conversation, dispatcher and task. Default to a one-time association. Pinning requires an explicit choice. Show the current owner on conflict. When the address changes, update the row without reassigning the worker.
+3. **Direct instruction.** Identify the old and new terms, author and acknowledgment. Keep the previous result in history pending a report against the current criterion. Show the reason for rework. After acceptance, update the tree according to the association type.
+4. **Cleanup.** Leave automatic cleanup under Q3 off by default. A one-time preview shows the period, record count, volume and exclusions. Cancellation leaves everything unchanged. Require another preview if the set changes. After completion, show the deleted data volume and file size separately.
 
-## 7. Совместимость
+## 7. Compatibility
 
-Существующая панель в ~/.agents/skills/workflow/agent-questions/web-demo уже защищает черновики и поддерживает архив, фильтр агентов, сроки и переход от поручения к вопросу. Перенос сохраняет эти возможности. Сброс демонстрации в макете не является удалением реальной истории. Подмена статуса кнопкой в макете не является основанием менять этап поручения. Проверить ввод в двух окнах, возврат к вопросу и потерю связи в agterm и в браузере на одних данных.
+The existing dashboard in `~/.agents/skills/workflow/agent-questions/web-demo` already protects drafts and supports archiving, agent filtering, deadlines and navigation from assignments to questions. Preserve these features during migration. Resetting the prototype demonstration cannot delete real history. Simulating a status change with a prototype button cannot authorize an assignment stage change. Use the same data in agterm and a browser to verify input in two windows, navigation back to a question and connection loss.

@@ -1,82 +1,82 @@
 {{define "hostSelect"}}
-<label>Среда запуска<select name="host">
+<label>{{tr "Launch environment"}}<select name="host">
 {{range .hosts}}
-<option value="{{.id}}" {{if .needsTarget}}data-target="{{$.panelTarget}}"{{end}} {{if eq .id $.panelHost}}selected{{end}}>{{.label}}</option>
+<option value="{{.id}}" {{if .needsTarget}}data-target="{{$.panelTarget}}"{{end}} {{if eq .id $.panelHost}}selected{{end}}>{{tr .label}}</option>
 {{end}}
 </select></label>
 {{end}}
 
 {{define "sessions"}}
-{{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{.host}} · {{if eq .status "failed"}}Ошибка запуска{{else}}Ожидаем подключения{{end}} · {{.operationId}}
-{{if and (eq .detail "uncertain") .sessionId}}<p>Проверьте первый запрос в диалоге {{.sessionId}}. Повторный запуск не выполнялся.</p>
-<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><input type="hidden" name="reference" value="{{.sessionId}}"><select name="outcome" required><option value="">Результат проверки</option><option value="started">Первый запрос запущен</option><option value="abandon">Снять резерв без повторного запуска</option></select><button>Подтвердить</button></form>
-{{else if .canReconcile}}<details><summary>Сверить запуск вручную</summary>
-<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>Идентификатор сессии<input name="reference" required></label><input type="hidden" name="outcome" value="found"><button>Ждать подключения этой сессии</button></form>
-<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label><input type="checkbox" required name="outcome" value="absent">Проверил, сессия не создана</label><button>Снять резерв</button></form>
+{{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{.host}} · {{if eq .status "failed"}}{{tr "Launch failed"}}{{else}}{{tr "Waiting for connection"}}{{end}} · {{.operationId}}
+{{if and (eq .detail "uncertain") .sessionId}}<p>{{tr "Check the first request in thread"}} {{.sessionId}}{{tr ". No second launch was attempted."}}</p>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><input type="hidden" name="reference" value="{{.sessionId}}"><select name="outcome" required><option value="">{{tr "Verification result"}}</option><option value="started">{{tr "First request started"}}</option><option value="abandon">{{tr "Release reservation without restarting"}}</option></select><button>{{tr "Confirm"}}</button></form>
+{{else if .canReconcile}}<details><summary>{{tr "Verify launch manually"}}</summary>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>{{tr "Session ID"}}<input name="reference" required></label><input type="hidden" name="outcome" value="found"><button>{{tr "Wait for this session to connect"}}</button></form>
+<form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label><input type="checkbox" required name="outcome" value="absent">{{tr "I verified that the session was never created"}}</label><button>{{tr "Release reservation"}}</button></form>
 </details>{{end}}</div>{{end}}{{end}}
 
-{{if $.hosts}}<details class="card" id="start"><summary>Запустить диспетчера</summary>
-<form hx-post="/v1/actions/startDispatcher"><label>Имя<input type="text" name="name" required></label><label>Рабочий каталог<input type="text" name="cwd" required></label>{{template "hostSelect" .}}<button class="primary">Запустить</button></form></details>{{else}}<p>В этой панели нет доступных сред запуска.</p>{{end}}
+{{if $.hosts}}<details class="card" id="start"><summary>{{tr "Start dispatcher"}}</summary>
+<form hx-post="/v1/actions/startDispatcher"><label>{{tr "Name"}}<input type="text" name="name" required></label><label>{{tr "Working directory"}}<input type="text" name="cwd" required></label>{{template "hostSelect" .}}<button class="primary">{{tr "Start"}}</button></form></details>{{else}}<p>{{tr "No launch environments are available in this panel."}}</p>{{end}}
 {{range .sessions}}{{if or (not $.filter.sessionId) (eq .sessionId $.filter.sessionId)}}
 <article class="card"><div class="row"><strong>{{or .name .sessionId}}</strong><span class="tag">{{label .role}} · {{label .state}}</span></div>
 <p>{{.cwd}}</p><small>{{.sessionId}} · {{.lastSeen}}</small>
-{{if .owner}}<p>Диспетчер — {{.owner}}</p>{{end}}
+{{if .owner}}<p>{{tr "Dispatcher —"}} {{.owner}}</p>{{end}}
 {{if .host}}<p>{{.host}}{{with .hostRef}} · {{.}}{{end}}</p>{{end}}
-{{if .focusable}}<form hx-post="/v1/actions/focusSession"><input type="hidden" name="sessionId" value="{{.sessionId}}"><button>Открыть сессию</button></form>{{end}}
-<nav><a href="?section=questions&sessionId={{.sessionId}}">Вопросы</a><a href="?section=assignments&sessionId={{.sessionId}}">Поручения</a></nav>
+{{if .focusable}}<form hx-post="/v1/actions/focusSession"><input type="hidden" name="sessionId" value="{{.sessionId}}"><button>{{tr "Open session"}}</button></form>{{end}}
+<nav><a href="?section=questions&sessionId={{.sessionId}}">{{tr "Questions"}}</a><a href="?section=assignments&sessionId={{.sessionId}}">{{tr "Assignments"}}</a></nav>
 {{$sid:=.sessionId}}
 {{if and (eq .role "independent") (ne .state "offline")}}
-<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{if $.hosts}}{{template "hostSelect" $}}{{end}}<button class="primary">Сделать диспетчером</button></form>
+<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{if $.hosts}}{{template "hostSelect" $}}{{end}}<button class="primary">{{tr "Make dispatcher"}}</button></form>
 {{end}}
 {{if eq .role "dispatcher"}}
-{{with .launchHost}}<p>Среда запуска исполнителей — {{.}}</p>{{end}}
-{{if $.hosts}}<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{template "hostSelect" $}}<button>Применить для исполнителей</button></form>{{end}}
+{{with .launchHost}}<p>{{tr "Worker launch environment —"}} {{.}}</p>{{end}}
+{{if $.hosts}}<form hx-post="/v1/actions/promoteDispatcher"><input type="hidden" name="sessionId" value="{{$sid}}">{{template "hostSelect" $}}<button>{{tr "Apply to workers"}}</button></form>{{end}}
 {{end}}
 {{if and (ne .role "dispatcher") (or $.dispatchers $.pins)}}
-<details id="bind-{{$sid}}"><summary>Связь с диспетчером</summary>
+<details id="bind-{{$sid}}"><summary>{{tr "Dispatcher connection"}}</summary>
 {{if $.dispatchers}}<form hx-post="/v1/actions/grant">
 <input type="hidden" name="workerId" value="{{$sid}}">
-<label>Диспетчер<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-<label>Срок<select name="mode"><option value="once">Одно поручение</option><option value="pinned">Закрепить до отключения</option></select></label>
-<label>Идентификатор поручения<input type="text" name="assignmentId" required></label>
-<button>Подключить</button></form>{{end}}
+<label>{{tr "Dispatcher"}}<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+<label>{{tr "Duration"}}<select name="mode"><option value="once">{{tr "One assignment"}}</option><option value="pinned">{{tr "Pin until detached"}}</option></select></label>
+<label>{{tr "Assignment ID"}}<input type="text" name="assignmentId" required></label>
+<button>{{tr "Connect"}}</button></form>{{end}}
 {{range $.pins}}{{if eq .workerId $sid}}
-<form hx-post="/v1/actions/detach"><input type="hidden" name="dispatcherId" value="{{.dispatcherId}}"><input type="hidden" name="workerId" value="{{$sid}}"><button>Снять закрепление</button></form>
+<form hx-post="/v1/actions/detach"><input type="hidden" name="dispatcherId" value="{{.dispatcherId}}"><input type="hidden" name="workerId" value="{{$sid}}"><button>{{tr "Unpin"}}</button></form>
 {{end}}{{end}}</details>{{end}}
-</article>{{end}}{{else}}<div class="card">Открытых сессий нет.</div>{{end}}
-{{if .deliveries}}<details class="card" id="deliveries"><summary>Доставка уведомлений</summary>
-{{range .deliveries}}<div class="entry"><b>{{label .state}}</b> · {{.threadId}}<p>{{.subject}} · {{.objectId}} · версия {{.revision}}</p>
-{{if or (eq .state "failed") (eq .state "uncertain") (eq .state "queued")}}<form hx-post="/v1/actions/retry"><input type="hidden" name="messageId" value="{{.messageId}}"><button>Повторить доставку</button></form>{{end}}</div>{{end}}{{if .noticeCursor}}<a href="?section=sessions&noticeCursor={{.noticeCursor}}">Ещё уведомления →</a>{{end}}</details>{{end}}
-<h2>Поручения</h2>{{end}}
+</article>{{end}}{{else}}<div class="card">{{tr "No open sessions."}}</div>{{end}}
+{{if .deliveries}}<details class="card" id="deliveries"><summary>{{tr "Notification delivery"}}</summary>
+{{range .deliveries}}<div class="entry"><b>{{label .state}}</b> · {{.threadId}}<p>{{.subject}} · {{.objectId}} {{tr "· revision"}} {{.revision}}</p>
+{{if or (eq .state "failed") (eq .state "uncertain") (eq .state "queued")}}<form hx-post="/v1/actions/retry"><input type="hidden" name="messageId" value="{{.messageId}}"><button>{{tr "Retry delivery"}}</button></form>{{end}}</div>{{end}}{{if .noticeCursor}}<a href="?section=sessions&noticeCursor={{.noticeCursor}}">{{tr "More notifications →"}}</a>{{end}}</details>{{end}}
+<h2>{{tr "Assignments"}}</h2>{{end}}
 
 {{define "assignmentFields"}}<input type="hidden" name="assignmentId" value="{{.assignmentId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}">{{end}}
 {{define "assignments"}}
 {{range .assignments}}<article class="card">
 <div class="row"><span class="tag">{{label .stage}}</span>{{if .reason}}<span class="warning">{{label .reason}}</span>{{end}}
-{{if .due}}<span>{{if overdue .stage .due}}<b class="warning">Просрочено</b>{{end}} Отчёт до {{when .due}}</span>{{end}}</div>
+{{if .due}}<span>{{if overdue .stage .due}}<b class="warning">{{tr "Overdue"}}</b>{{end}} {{tr "Report due"}} {{when .due}}</span>{{end}}</div>
 <h2>{{or .title .task}}</h2><p>{{.task}}</p>
-<small>{{.dispatcherId}} → {{or .workerName .workerId "Исполнитель ещё не подключён"}}</small>
-<div class="entry"><b>Критерий · версия {{.termsVersion}}</b><p>{{.criterion}}</p>Ограничения — {{.constraints}}</div>
+<small>{{.dispatcherId}} → {{or .workerName .workerId (tr "Worker has not connected yet")}}</small>
+<div class="entry"><b>{{tr "Criterion · revision"}} {{.termsVersion}}</b><p>{{.criterion}}</p>{{tr "Limitations —"}} {{.constraints}}</div>
 <div class="entry">{{.note}}<p>{{.actor}} · {{when .created}}</p></div>
-{{if .questionId}}<a href="?section=questions&questionId={{.questionId}}">К вопросу →</a>{{end}}
-<details id="reports-{{.assignmentId}}"><summary>Все изменения · {{len .history}}</summary>
-{{range .history}}<div class="entry"><small>{{when .created}} · {{.actor}}</small><div>{{label .stage}} · Условия {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
+{{if .questionId}}<a href="?section=questions&questionId={{.questionId}}">{{tr "View question →"}}</a>{{end}}
+<details id="reports-{{.assignmentId}}"><summary>{{tr "All changes ·"}} {{len .history}}</summary>
+{{range .history}}<div class="entry"><small>{{when .created}} · {{.actor}}</small><div>{{label .stage}} {{tr "· Terms"}} {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
 {{if active .stage}}
-<details id="edit-{{.assignmentId}}"><summary>Изменить условия</summary>
+<details id="edit-{{.assignmentId}}"><summary>{{tr "Edit terms"}}</summary>
 <form hx-post="/v1/actions/amend">{{template "assignmentFields" .}}
-<label>Задача<textarea name="task" required>{{.task}}</textarea></label>
-<label>Критерий<textarea name="criterion" required>{{.criterion}}</textarea></label>
-<label>Ограничения<textarea name="constraints" required>{{.constraints}}</textarea></label>
-<label>Причина<input type="text" name="note" required></label><button>Передать изменения</button></form></details>
-<details id="cancel-{{.assignmentId}}"><summary>Передача или отмена</summary>
-<form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>Новый исполнитель<select name="workerId" required>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}}</option>{{end}}{{end}}</select></label><button>Запросить передачу</button></form>
-<form hx-post="/v1/actions/cancel">{{template "assignmentFields" .}}<label>Причина отмены<input type="text" name="note" required></label><button class="danger">Запросить отмену</button></form></details>
+<label>{{tr "Task"}}<textarea name="task" required>{{.task}}</textarea></label>
+<label>{{tr "Criterion"}}<textarea name="criterion" required>{{.criterion}}</textarea></label>
+<label>{{tr "Constraints"}}<textarea name="constraints" required>{{.constraints}}</textarea></label>
+<label>{{tr "Reason"}}<input type="text" name="note" required></label><button>{{tr "Send changes"}}</button></form></details>
+<details id="cancel-{{.assignmentId}}"><summary>{{tr "Transfer or cancel"}}</summary>
+<form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>{{tr "New worker"}}<select name="workerId" required>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}}</option>{{end}}{{end}}</select></label><button>{{tr "Request transfer"}}</button></form>
+<form hx-post="/v1/actions/cancel">{{template "assignmentFields" .}}<label>{{tr "Reason for cancellation"}}<input type="text" name="note" required></label><button class="danger">{{tr "Request cancellation"}}</button></form></details>
 {{end}}</article>
-{{else}}<div class="card">{{if .filter.sessionId}}У этого диалога нет поручений.{{else}}Поручений пока нет.{{end}}</div>{{end}}{{end}}
+{{else}}<div class="card">{{if .filter.sessionId}}{{tr "This thread has no assignments."}}{{else}}{{tr "No assignments yet."}}{{end}}</div>{{end}}{{end}}
 
 {{define "settings"}}
-<div class="stats"><div class="stat">Файл базы <strong class="num">{{.dbBytes}} Б</strong></div><div class="stat">Событий <strong class="num">{{.count}}</strong></div><div class="stat">Объём событий <strong class="num">{{.bytes}} Б</strong></div></div>
-<article class="card"><h2>Хранение технических событий</h2><p>Чтобы выключить автоматическую очистку, укажите 0.</p>
-<form hx-post="/v1/actions/retention"><label>Срок в днях <input type="number" min="0" max="36500" name="days" value="{{.retentionDays}}" required></label><button>Сохранить</button></form></article>
-<article class="card"><h2>Разовая очистка</h2>
-<form hx-post="/v1/actions/previewCleanup"><label>События старше указанного числа дней <input type="number" min="1" max="36500" name="days" value="30" required></label><button>Показать состав</button></form></article>{{end}}
+<div class="stats"><div class="stat">{{tr "Database file"}} <strong class="num">{{.dbBytes}} {{tr "B"}}</strong></div><div class="stat">{{tr "Events"}} <strong class="num">{{.count}}</strong></div><div class="stat">{{tr "Event size"}} <strong class="num">{{.bytes}} {{tr "B"}}</strong></div></div>
+<article class="card"><h2>{{tr "Technical event retention"}}</h2><p>{{tr "Enter 0 to disable automatic cleanup."}}</p>
+<form hx-post="/v1/actions/retention"><label>{{tr "Retention in days"}} <input type="number" min="0" max="36500" name="days" value="{{.retentionDays}}" required></label><button>{{tr "Save"}}</button></form></article>
+<article class="card"><h2>{{tr "One-time cleanup"}}</h2>
+<form hx-post="/v1/actions/previewCleanup"><label>{{tr "Delete events older than this many days"}} <input type="number" min="1" max="36500" name="days" value="30" required></label><button>{{tr "Preview cleanup"}}</button></form></article>{{end}}

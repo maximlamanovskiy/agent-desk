@@ -20,10 +20,10 @@ func createLaunch(ctx context.Context, tx *sql.Tx, c contract.Command, entry hos
 		return nil, err
 	}
 	var assignment any
-	name := "Codex · диспетчер"
+	name := "Codex · dispatcher"
 	if c.Op == "assign" {
 		assignment = f["assignmentId"]
-		name = "Codex · исполнитель"
+		name = "Codex · worker"
 	}
 	if strings.TrimSpace(f["name"]) != "" {
 		name = f["name"]

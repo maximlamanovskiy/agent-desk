@@ -1,66 +1,66 @@
 {{define "index"}}<!doctype html>
-<html lang="ru"><head>
+<html lang="{{language}}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Desk</title>
 <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0,"timeout":32000}'>
 <link rel="stylesheet" href="/assets/desk.css"><script defer src="/assets/htmx.min.js"></script><script defer src="/assets/desk.js"></script>
 </head><body hx-target="#feedback">
-<div class="bar"><span id="network" role="status">Подключение…</span><button id="refresh" type="button">Обновить</button></div>
+<div class="bar"><span id="network" role="status">{{tr "Connecting…"}}</span><button id="refresh" type="button">{{tr "Refresh"}}</button><button type="button" id="language">{{if eq language "en"}}<span lang="ru">Русский</span>{{else}}<span lang="en">English</span>{{end}}</button></div>
 <div id="feedback" aria-live="polite"></div><div id="screen"></div>
-<dialog id="conflict"><h2>Версия на сервере</h2><p>Местный ввод остался в форме. Скопируйте нужный текст перед обновлением.</p><div id="current"></div><form method="dialog"><button>Вернуться к вводу</button></form></dialog>
+<dialog id="conflict"><h2>{{tr "Server version"}}</h2><p>{{tr "Your edits are still in the form. Copy any text you need before refreshing."}}</p><div id="current"></div><form method="dialog"><button>{{tr "Return to form"}}</button></form></dialog>
 </body></html>{{end}}
 
 {{define "page"}}
 <div class="shell">
 <aside><div class="brand"><b class="logo">A</b> Agent Desk</div>
-<details open id="tree"><summary>Диалоги</summary>
-<a href="?section={{.section}}" {{if not .filter.sessionId}}aria-current="true"{{end}}>Все диалоги</a>
+<details open id="tree"><summary>{{tr "Threads"}}</summary>
+<a href="?section={{.section}}" {{if not .filter.sessionId}}aria-current="true"{{end}}>{{tr "All threads"}}</a>
 {{range .sessions}}{{if eq .role "dispatcher"}}{{$d:=.sessionId}}
 <details open id="group-{{$d}}"><summary>{{.name}}</summary>
 {{template "sessionLink" .}}
 {{range $.sessions}}{{if eq .owner $d}}{{template "sessionLink" .}}{{end}}{{end}}</details>
 {{end}}{{end}}
 {{range .externalGroups}}{{$d:=.id}}
-<details open id="group-{{$d}}"><summary>{{if .offline}}Диспетчер отключён{{else}}Диспетчер{{end}} · {{.name}}</summary>
+<details open id="group-{{$d}}"><summary>{{if .offline}}{{tr "Dispatcher offline"}}{{else}}{{tr "Dispatcher"}}{{end}} · {{.name}}</summary>
 {{range $.sessions}}{{if eq .owner $d}}{{template "sessionLink" .}}{{end}}{{end}}</details>
 {{end}}
-<div class="cap">Самостоятельные</div>
-{{range .sessions}}{{if and (not .owner) (ne .role "dispatcher")}}{{template "sessionLink" .}}{{end}}{{else}}<p>Пока нет подключений</p>{{end}}
-{{if .treeCursor}}<a href="?section={{.section}}&treeCursor={{.treeCursor}}">Ещё диалоги →</a>{{end}}
+<div class="cap">{{tr "Independent threads"}}</div>
+{{range .sessions}}{{if and (not .owner) (ne .role "dispatcher")}}{{template "sessionLink" .}}{{end}}{{else}}<p>{{tr "No connections yet"}}</p>{{end}}
+{{if .treeCursor}}<a href="?section={{.section}}&treeCursor={{.treeCursor}}">{{tr "More threads →"}}</a>{{end}}
 </details>
-<div class="foot">Секреты и системные разрешения вводите только в защищённом окне.</div></aside>
+<div class="foot">{{tr "Use a secure prompt for secrets and system permissions."}}</div></aside>
 <main><header><nav>
-<a href="?section=sessions">Сессии</a>
-<a href="?section=questions">Вопросы</a>
-<a href="?section=assignments">Поручения</a>
-<a href="?section=history">История</a>
-<a href="?section=settings">Настройки</a>
+<a href="?section=sessions">{{tr "Sessions"}}</a>
+<a href="?section=questions">{{tr "Questions"}}</a>
+<a href="?section=assignments">{{tr "Assignments"}}</a>
+<a href="?section=history">{{tr "History"}}</a>
+<a href="?section=settings">{{tr "Settings"}}</a>
 </nav></header>
 <div class="wrap" data-section="{{.section}}" data-session="{{.filter.sessionId}}">
-<div class="row"><h1>{{label .section}}</h1>{{if or .filter.sessionId .filter.topicId .filter.questionId}}<a href="?section={{.section}}">Сбросить фильтры</a>{{end}}</div>
-{{if eq .section "history"}}<nav><a href="?section=history&archived=false&sessionId={{.filter.sessionId}}">Решённые</a><a href="?section=history&archived=true&sessionId={{.filter.sessionId}}">Архив</a></nav>{{end}}
+<div class="row"><h1>{{label .section}}</h1>{{if or .filter.sessionId .filter.topicId .filter.questionId}}<a href="?section={{.section}}">{{tr "Clear filters"}}</a>{{end}}</div>
+{{if eq .section "history"}}<nav><a href="?section=history&archived=false&sessionId={{.filter.sessionId}}">{{tr "Resolved"}}</a><a href="?section=history&archived=true&sessionId={{.filter.sessionId}}">{{tr "Archive"}}</a></nav>{{end}}
 {{if eq .section "sessions"}}{{template "sessions" .}}{{end}}
 {{if eq .section "settings"}}{{template "settings" .}}{{end}}
 {{if or (eq .section "questions") (eq .section "history")}}{{template "questions" .}}{{end}}
 {{if or (eq .section "assignments") (eq .section "sessions")}}{{template "assignments" .}}{{end}}
-{{if .cursor}}<a class="next" data-cursor="{{.cursor}}" href="?section={{.section}}&cursor={{.cursor}}">Далее →</a>{{end}}
+{{if .cursor}}<a class="next" data-cursor="{{.cursor}}" href="?section={{.section}}&cursor={{.cursor}}">{{tr "Next →"}}</a>{{end}}
 </div></main></div>
 {{end}}
 
-{{define "sessionLink"}}<a href="?section=sessions&sessionId={{.sessionId}}" data-id="{{.sessionId}}"><strong>{{or .name .sessionId}}</strong><small>{{label .state}}{{with .questionCount}} · Вопросов {{.}}{{end}}</small></a>{{end}}
+{{define "sessionLink"}}<a href="?section=sessions&sessionId={{.sessionId}}" data-id="{{.sessionId}}"><strong>{{or .name .sessionId}}</strong><small>{{label .state}}{{with .questionCount}} {{tr "· Questions"}} {{.}}{{end}}</small></a>{{end}}
 
 {{define "result"}}
 <div class="result" data-op="{{.op}}">
 {{if eq .op "previewCleanup"}}
-<h2>Удаление технических событий</h2><p>События старше {{.days}} дн. Записей {{.count}}, объём {{.bytes}} Б.</p>
-<p>Открытые вопросы, черновики, действующие поручения и неподтверждённые сообщения сохранятся.</p>
-<form hx-post="/v1/actions/cleanup"><input type="hidden" name="previewId" value="{{.previewId}}"><button class="danger">Подтвердить удаление</button> <button type="button" data-dismiss>Отмена</button></form>
-{{else if eq .status "pending"}}<span data-operation="{{.operationId}}">Запуск…</span>
-{{else if eq .status "failed"}}Сбой операции. Проверьте сессии.
-{{else if eq .op "cleanup"}}Удалено {{.bytes}} Б. Размер файла {{.dbBytes}} Б.
-{{else if eq .op "focusSession"}}Сессия открыта.
-{{else if eq .op "promoteDispatcher"}}Настройки диспетчера сохранены. Если навык dispatcher ещё не вызван, вызовите его в этом диалоге.
-{{else if eq .op "draft"}}Черновик сохранён.
-{{else if eq .op "answer"}}Отправлено. Агент ещё не обработал ответ.
-{{else}}Изменения сохранены.{{end}}
+<h2>{{tr "Delete technical events"}}</h2><p>{{tr "Events older than"}} {{.days}} {{tr "days. Records"}} {{.count}}{{tr ", size"}} {{.bytes}} {{tr "B."}}</p>
+<p>{{tr "Open questions, drafts, active assignments and unconfirmed messages will be kept."}}</p>
+<form hx-post="/v1/actions/cleanup"><input type="hidden" name="previewId" value="{{.previewId}}"><button class="danger">{{tr "Confirm deletion"}}</button> <button type="button" data-dismiss>{{tr "Cancel"}}</button></form>
+{{else if eq .status "pending"}}<span data-operation="{{.operationId}}">{{tr "Starting…"}}</span>
+{{else if eq .status "failed"}}{{tr "Operation failed. Check the sessions list."}}
+{{else if eq .op "cleanup"}}{{tr "Deleted"}} {{.bytes}} {{tr "B. File size"}} {{.dbBytes}} {{tr "B."}}
+{{else if eq .op "focusSession"}}{{tr "Session opened."}}
+{{else if eq .op "promoteDispatcher"}}{{tr "Dispatcher settings saved. If you have not used the dispatcher skill in this thread yet, invoke it now."}}
+{{else if eq .op "draft"}}{{tr "Draft saved."}}
+{{else if eq .op "answer"}}{{tr "Sent. The agent has not processed the answer yet."}}
+{{else}}{{tr "Changes saved."}}{{end}}
 </div>{{end}}

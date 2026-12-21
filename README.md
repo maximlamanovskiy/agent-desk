@@ -1,17 +1,19 @@
 # Agent Desk
 
-Локальная панель для Codex на macOS и Linux. Код собран в один исполняемый файл. Для воспроизводимой разработки нужны Go версии из go.mod и golangci-lint 2.16.0. SQLite входит в Go-драйвер ncruces, который позволяет обойтись без внешней службы и системной привязки через CGo. Панель встраивает HTMX 2.0.8 из пакета htmx.org с лицензией в internal/web/assets.
+Agent Desk is a local dashboard for Codex on macOS and Linux. It runs as a single executable. The dashboard opens in English by default. Use the language control in the top bar to switch to Russian. Project documentation is always in English.
 
-## Установка через Homebrew
+For reproducible builds, use the Go version in `go.mod` and golangci-lint 2.16.0. The ncruces Go driver includes SQLite, so you do not need a separate database service or system bindings through CGo. Agent Desk embeds HTMX 2.0.8 from the `htmx.org` package. Its license is in `internal/web/assets`.
 
-Для macOS и Linux на arm64 и amd64 выполните команду без `sudo`.
+## Install with Homebrew
+
+On macOS and Linux (arm64 and amd64), run these commands without `sudo`.
 
 ```sh
 brew install maximlamanovskiy/tap/agent-desk
 type -a agent-desk
 ```
 
-Если первой в списке стоит старая копия, поставьте `$(brew --prefix)/bin` раньше её каталога в `PATH` терминала и Codex. Если Agent Desk уже работает с этим профилем, остановите прежнюю службу перед запуском новой.
+If an older copy appears first, put `$(brew --prefix)/bin` before its directory in the `PATH` for both your terminal and Codex. If Agent Desk already uses this profile, stop the old service before you start the new one.
 
 ```sh
 brew services start agent-desk
@@ -19,26 +21,26 @@ agent-desk status
 agent-desk open questions
 ```
 
-На Linux для `brew services` нужен systemd. Без него запустите `agent-desk serve` в отдельном терминале. По умолчанию служба не запускает диалоги и не отправляет сообщения в Codex.
+On Linux, `brew services` requires systemd. If you do not have systemd, run `agent-desk serve` in a separate terminal. By default, the service does not start threads or send messages to Codex.
 
-Для личной службы укажите переменные в `~/.homebrew/services/agent-desk.env` по одной строке `ИМЯ=значение`. Если задана переменная `HOMEBREW_USER_CONFIG_HOME`, используйте её каталог вместо `~/.homebrew`. Выполните `brew services restart agent-desk`, чтобы применить изменения.
+To configure a personal service, add one `NAME=value` entry per line to `~/.homebrew/services/agent-desk.env`. If you set `HOMEBREW_USER_CONFIG_HOME`, use that directory in place of `~/.homebrew`. Run `brew services restart agent-desk` to apply the changes.
 
-### Плагин Codex
+### Codex plugin
 
-Homebrew устанавливает файлы плагина. Если плагин ещё не подключён, выполните команды ниже. Если вы уже подключили его из другого каталога, не включайте вторую копию.
+Homebrew installs the plugin files. If you have not enabled the plugin, run the following commands. If you already enabled it from another directory, do not enable a second copy.
 
 ```sh
 codex plugin marketplace add "$(brew --prefix agent-desk)/libexec"
 codex plugin add agent-desk@agent-desk-local
 ```
 
-Codex может сохранить путь с номером версии. Чтобы каталог оставался доступным после обновлений, выполните `echo "$(brew --prefix agent-desk)/libexec"` и укажите полученный абсолютный путь в поле `source` раздела `[marketplaces.agent-desk-local]` в `~/.codex/config.toml`.
+Codex can save a path that includes a version number. To keep the marketplace available after upgrades, run `echo "$(brew --prefix agent-desk)/libexec"`. In `~/.codex/config.toml`, set `source` under `[marketplaces.agent-desk-local]` to the absolute path that the command prints.
 
-При запуске сессии плагин напоминает агенту, как задавать вопросы и работать с поручениями. В вызовах MCP можно пропускать `requestId`. При повторе с теми же аргументами Agent Desk сформирует тот же UUID.
+At the start of each session, the plugin reminds the agent how to ask questions and manage assignments. You can omit `requestId` from MCP calls. If you retry a call with the same arguments, Agent Desk generates the same UUID.
 
-Служба проверяет процессы Codex каждые 30 секунд. Если процесс завершился без события `SessionEnd`, служба отмечает соединение как отключённое. История поручений сохраняется.
+The service checks Codex processes every 30 seconds. If a process exits without a `SessionEnd` event, the service marks the connection as offline and keeps the assignment history.
 
-### Обновление
+### Upgrade
 
 ```sh
 brew update
@@ -46,23 +48,23 @@ brew upgrade agent-desk
 brew services restart agent-desk
 ```
 
-Для остановки службы и отключения автозапуска выполните `brew services stop agent-desk`.
+To stop the service and disable automatic startup, run `brew services stop agent-desk`.
 
-## Сборка и выпуск
+## Builds and releases
 
-GitHub Actions запускает CI при отправке изменений в ветку и при открытии или обновлении pull request. CI проверяет форматирование, выполняет go vet, тесты и golangci-lint. Войдите в GitHub, откройте Actions → CI и выберите успешный запуск. Внизу страницы в разделе Artifacts нажмите на имя `agent-desk-<SHA>`. Распакуйте скачанный ZIP и выберите архив для своей системы. Внутри архива программа находится в bin. Срок хранения артефакта — семь дней.
+GitHub Actions runs CI when you push to a branch or open or update a pull request. CI checks formatting and runs `go vet`, the tests and golangci-lint. To download a build, sign in to GitHub, open **Actions → CI** and select a successful run. Under **Artifacts** at the bottom of the page, select `agent-desk-<SHA>`. Extract the ZIP file and select the archive for your system. The executable is in the archive's `bin` directory. GitHub keeps the artifact for seven days.
 
-Команда `make dist` создаёт архивы в bin/dist/dev для macOS и Linux на amd64 и arm64. Для локальной проверки имён релиза выполните `VERSION=v0.1.0 make dist`. Команда не создаёт тег и не публикует файлы. Сверьте суммы из каталога сборки командой `shasum -a 256 -c SHA256SUMS` или `sha256sum -c SHA256SUMS`.
+Run `make dist` to build archives for macOS and Linux on amd64 and arm64 in `bin/dist/dev`. To check release filenames locally, run `VERSION=v0.1.0 make dist`. This command does not create a tag or publish files. From the build directory, verify the checksums with `shasum -a 256 -c SHA256SUMS` or `sha256sum -c SHA256SUMS`.
 
-Отправка тега вида `v1.2.3` запускает те же проверки и сборку. После сверки контрольных сумм и коммита тега workflow Release загружает архивы в GitHub Releases. Теги с суффиксом, например `v1.2.3-rc.1`, создают предварительный выпуск. Сборки macOS не подписаны и не прошли нотариальное заверение Apple.
+Pushing a tag such as `v1.2.3` starts the same checks and build. The Release workflow verifies the checksums and the commit that the tag points to, then uploads the archives to GitHub Releases. Tags with a suffix such as `v1.2.3-rc.1` create a prerelease. The macOS builds are unsigned and have not undergone Apple notarization.
 
-В архиве находятся README.md, LICENSE, THIRD_PARTY_NOTICES, каталог плагинов .agents, плагин Codex в plugins и программа в bin. На Mac с Apple Silicon выберите darwin-arm64, на Mac с Intel — darwin-amd64. Установите нужный файл из bin под именем `agent-desk` в каталог из PATH. Сохраните распакованный каталог для установки локального плагина.
+Each archive contains `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES`, the plugin marketplace in `.agents`, the Codex plugin in `plugins` and the executable in `bin`. On a Mac with Apple silicon, select `darwin-arm64`. On an Intel Mac, select `darwin-amd64`. Install the executable from `bin` as `agent-desk` in a directory on your `PATH`. Keep the extracted directory to install the local plugin.
 
 ## Linux
 
-Для сборки обеих архитектур выполните `make linux`. Файлы `bin/agent-desk-linux-amd64` и `bin/agent-desk-linux-arm64` включают веб-панель и SQLite. Системная библиотека SQLite не требуется. Команда `make linux-dist` добавляет в bin архивы для обеих архитектур и файл SHA256SUMS. Каждый архив содержит исполняемый файл, локальный каталог плагинов, плагин Codex и эту инструкцию.
+Run `make linux` to build for both architectures. The executables `bin/agent-desk-linux-amd64` and `bin/agent-desk-linux-arm64` include the dashboard and SQLite. You do not need a system SQLite library. Run `make linux-dist` to add archives for both architectures and a `SHA256SUMS` file to `bin`. Each archive includes the executable, local plugin marketplace, Codex plugin and these instructions.
 
-Для установки на машине с systemd и графическим сеансом выполните следующие команды из корня проекта или распакованного архива. В каталоге bin должен быть файл для этой архитектуры.
+On a system with systemd and a graphical session, run the following commands from the project root or the extracted archive. Check that `bin` contains the executable for your architecture.
 
 ```sh
 (
@@ -70,7 +72,7 @@ GitHub Actions запускает CI при отправке изменений 
   case "$(uname -m)" in
     x86_64) arch=amd64 ;;
     aarch64|arm64) arch=arm64 ;;
-    *) echo "Архитектура не поддерживается" >&2; exit 1 ;;
+    *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
   install -Dm755 "bin/agent-desk-linux-$arch" "$HOME/.local/bin/agent-desk"
   export PATH="$HOME/.local/bin:$PATH"
@@ -82,11 +84,11 @@ GitHub Actions запускает CI при отправке изменений 
 )
 ```
 
-Добавьте `~/.local/bin` в PATH графического сеанса и Codex. После запуска проверьте `agent-desk status` и `agent-desk doctor`. Команда `agent-desk open questions` вызывает xdg-open. Нужен браузер, который открывает HTML-файлы. Служба передаёт одноразовую ссылку через файл с правами 0600 в XDG_RUNTIME_DIR или временном каталоге и удаляет его через минуту. Диагностика показывает зарегистрированный обработчик `codex://`, наличие xdg-open, agtermctl и systemctl.
+Add `~/.local/bin` to the `PATH` for your graphical session and Codex. After startup, run `agent-desk status` and `agent-desk doctor`. The command `agent-desk open questions` calls `xdg-open`. You need a browser that can open HTML files. The service passes a single-use link through a file with mode `0600` in `XDG_RUNTIME_DIR` or a temporary directory. It deletes the file after one minute. Diagnostics show the registered `codex://` handler and whether `xdg-open`, `agtermctl` and `systemctl` are available.
 
-По умолчанию профиль находится в `$XDG_DATA_HOME/agent-desk` или `~/.local/share/agent-desk`. Переменная AGENT_DESK_PROFILE имеет приоритет. Клиент, плагин и служба должны использовать одинаковый путь. Для ручного запуска без systemd используйте `agent-desk serve`.
+The default profile is in `$XDG_DATA_HOME/agent-desk` or `~/.local/share/agent-desk`. The `AGENT_DESK_PROFILE` variable takes precedence. The client, plugin and service must use the same path. To start the service manually without systemd, run `agent-desk serve`.
 
-По умолчанию создание диалогов и доставка уведомлений выключены. Чтобы разрешить их в личном профиле, сначала настройте Codex CLI, плагин и хуки. Затем задайте следующие переменные перед генерацией файла службы.
+Thread creation and notification delivery are off by default. To enable them in a personal profile, first configure the Codex CLI, plugin and hooks. Then set these variables before you generate the service file.
 
 ```sh
 export AGENT_DESK_PERSONAL=1
@@ -95,9 +97,9 @@ export AGENT_DESK_LAUNCH=desktop
 export AGENT_DESK_QUEUE=local
 ```
 
-Укажите существующий корень своих проектов. Повторите генерацию файла службы, выполните `systemctl --user daemon-reload` и `systemctl --user restart agent-desk.service`. Для открытия диалога в приложении нужен зарегистрированный обработчик `codex://`. Для запуска через Linux-порт agterm требуется совместимый agtermctl и поддержка HTML-панелей. Их наличие проверяйте отдельно. Установка в systemd не меняет горячие клавиши.
+Use an existing project root. Regenerate the service file, then run `systemctl --user daemon-reload` and `systemctl --user restart agent-desk.service`. To open a thread in the app, you need a registered `codex://` handler. To start a thread through the Linux port of agterm, verify separately that you have a compatible `agtermctl` and support for HTML panels. The systemd installation leaves keyboard shortcuts unchanged.
 
-## Изолированный запуск
+## Run in isolation
 
 ```sh
 make build
@@ -110,45 +112,45 @@ agent-desk doctor
 agent-desk open questions
 ```
 
-Дождитесь готовности сокета перед открытием страницы. В конце работы остановите только запущенный процесс командой `kill "$desk_pid"`. На macOS профиль по умолчанию хранится в ~/Library/Application Support/agent-desk. Не используйте для испытаний каталог действующей панели agent-questions. Процессу нужен приватный каталог с режимом 0700 и коротким путём для Unix-сокета.
+Wait for the socket to become available before you open the page. When you finish, run `kill "$desk_pid"` to stop only the process you started. On macOS, the default profile is in `~/Library/Application Support/agent-desk`. Do not use the active agent-questions dashboard directory for tests. The process needs a private directory with mode `0700` and a path short enough for a Unix socket.
 
-Команда `agent-desk open` открывает браузер. Команда `agent-desk overlay questions` предназначена для действия agterm с AGT_SOCKET, AGT_WINDOW_ID и AGT_SESSION_ID. Не передавайте код доступа через аргументы или журнал. Вход осуществляется по одноразовому коду через локальный сокет. Процессы того же пользователя находятся в одной границе доверия. Не запускайте службу от имени администратора.
+Run `agent-desk open` to open a browser. Use `agent-desk overlay questions` for an agterm action with `AGT_SOCKET`, `AGT_WINDOW_ID` and `AGT_SESSION_ID`. Keep access codes out of command arguments and logs. Sign-in uses a single-use code over the local socket. Processes that run as the same user share a trust boundary. Do not run the service as an administrator.
 
-## Где запускать диалоги
+## Choose where to start threads
 
-В разделе «Сессии» выберите «Запустить диспетчера» и укажите среду. Для существующего диалога вызовите навык `$agent-desk:dispatcher`, затем выберите «Сделать диспетчером» в панели. В карточке диспетчера можно поменять среду для новых поручений кнопкой «Применить для исполнителей». Уже запущенные диалоги сохраняют свою привязку.
+In **Sessions**, select **Start dispatcher** and choose a host. To use an existing thread, invoke the `$agent-desk:dispatcher` skill in that thread, then select **Make dispatcher** in the dashboard. To change the host for new assignments, select **Apply to workers** on the dispatcher card. Existing threads keep their current host.
 
-- **agterm** открывает отдельную фоновую вкладку в окне, из которого вызвана панель. После смены окна можно обновить адрес в карточке диспетчера.
-- **Codex Desktop** создаёт локальный диалог через Codex App Server. Сначала служба связывает полученный идентификатор с поручением или ролью, затем отправляет первый запрос. Для личного профиля при запуске диспетчера выполняется попытка открыть этот диалог по ссылке `codex://threads/<id>`. Исполнители работают в фоне. Кнопка «Открыть сессию» запрашивает переход к конкретному диалогу. Успешный запуск запроса не подтверждает отображение окна.
-- В браузере доступен Desktop. В панели agterm можно выбрать обе среды, если они разрешены службой. Отсутствие адреса терминала не считается признаком Desktop.
+- **agterm** opens a separate background tab in the window where you opened the dashboard. If you switch windows, you can update the target on the dispatcher card.
+- **Codex Desktop** creates a local thread through Codex App Server. The service associates the thread ID with the assignment or role before it sends the first prompt. When you start a dispatcher in a personal profile, the service tries to open the thread through `codex://threads/<id>`. Workers run in the background. **Open session** requests a switch to a specific thread. A successful request does not confirm that the window appeared.
+- In a browser, you can use Desktop. In the agterm panel, you can choose either host if the service allows both. A missing terminal address does not imply Desktop.
 
-Задайте `AGENT_DESK_LAUNCH=agterm,desktop` для обеих сред или одно имя для отдельной среды. При первом запуске Desktop без стандартного сокета адаптер вызывает `codex app-server daemon start`. Для изолированного профиля можно задать абсолютный путь AGENT_DESK_DESKTOP_SOCKET и тот же адрес в AGENT_DESK_QUEUE с префиксом unix://. Пользовательские настройки разрешений сохраняются. Установка плагина и доверие к его хукам остаются обязательными для взаимодействия с агентом.
+Set `AGENT_DESK_LAUNCH=agterm,desktop` to enable both hosts, or specify a single host name. On the first Desktop launch, the adapter runs `codex app-server daemon start` if the default socket is missing. For an isolated profile, set `AGENT_DESK_DESKTOP_SOCKET` to an absolute path and `AGENT_DESK_QUEUE` to the same path with the `unix://` prefix. Agent Desk preserves the user's permission settings. You must still install the plugin and trust its hooks to interact with the agent.
 
-Версия 2 схемы SQLite переносит адреса окон в маршруты и сохраняет старые подключения. Перед заменой работающей службы остановите запись и сохраните резервную копию базы. Для возврата к предыдущей версии потребуется исходная схема. Сохраните изменения, появившиеся после перехода, до восстановления старой копии.
+SQLite schema version 2 moves window addresses into routes and keeps existing connections. Before you replace a running service, stop writes and back up the database. A rollback requires the original schema. Save any changes made since the upgrade before you restore the backup.
 
-## Интеграции
+## Integrations
 
-Локальный каталог находится в .agents/plugins/marketplace.json. Для отдельного тестового профиля Codex с собственным CODEX_HOME и доступным через PATH бинарным файлом используйте `codex plugin marketplace add "$PWD"` и `codex plugin add agent-desk@agent-desk-local`. Проверьте происхождение команд хуков перед выдачей доверия. Оба процесса должны видеть один AGENT_DESK_PROFILE. Один и тот же навык или хук из двух источников одновременно не включайте.
+The local marketplace is in `.agents/plugins/marketplace.json`. For a separate Codex test profile with its own `CODEX_HOME` and the executable on `PATH`, run `codex plugin marketplace add "$PWD"` and `codex plugin add agent-desk@agent-desk-local`. Check the source of the hook commands before you trust them. Both processes must use the same `AGENT_DESK_PROFILE`. Do not enable the same skill or hook from two sources at once.
 
-`agent-desk launchd` выводит plist в стандартный вывод. Команда не устанавливает службу. До регистрации проверьте абсолютный путь к бинарному файлу, переменные и профиль. По умолчанию отправка в Codex и создание окон выключены. Это исключает случайные обращения к рабочим диалогам при проверке импорта.
+The command `agent-desk launchd` writes a plist to standard output. It does not install the service. Before registration, check the absolute path to the executable, the environment variables and the profile. By default, the service disables message delivery to Codex and window creation to prevent accidental contact with active threads during import checks.
 
-- AGENT_DESK_QUEUE задаёт адрес unix:///... изолированного app-server. Значение local использует локальный маршрут Codex. Сообщения хранятся до подтверждения получателем. Успешная постановка в очередь не доказывает обработку.
-- AGENT_DESK_LAUNCH=dry создаёт запрос запуска для имитации. При AGENT_DESK_LAUNCH=agterm задайте AGTERM_SOCKET. В тестовом режиме HOME и CODEX_HOME должны находиться внутри тестового профиля. Для личной службы задайте AGENT_DESK_PERSONAL=1, HOME пользователя, CODEX_HOME=$HOME/.codex и AGENT_DESK_CWD_ROOT для разрешённых рабочих каталогов. В plist используйте абсолютные пути. Личный режим сохраняет настройки авторизации Codex и требует стандартного профиля Agent Desk. При неясном результате запуска проверьте окно вручную до повтора.
-- AGENT_DESK_VIEW_ONLY=1 отключает изменения пользователя и фоновые отправки. Используйте этот режим при проверке импортированной копии.
-- Хуки и MCP не отличают произвольный ввод из очереди от ввода человека по одной лишь роли user. При наличии связанного хода панель запрашивает подтверждение. До подтверждения сервер держит только отпечаток текста в памяти до пяти минут. Для ответа выберите тот же вариант либо повторите текст и отправьте его из панели. Системные разрешения и секреты передавайте только через штатные защищённые механизмы. Фильтр известных форматов не распознаёт произвольный секрет.
+- Set `AGENT_DESK_QUEUE` to the `unix:///...` address of an isolated app server. Use `local` for the local Codex route. Agent Desk keeps messages until the recipient acknowledges them. A successful queue operation does not confirm that the recipient processed a message.
+- Use `AGENT_DESK_LAUNCH=dry` to simulate a launch request. For `AGENT_DESK_LAUNCH=agterm`, set `AGTERM_SOCKET`. In test mode, both `HOME` and `CODEX_HOME` must be inside the test profile. For a personal service, set `AGENT_DESK_PERSONAL=1`, set `HOME` to the user's home directory, set `CODEX_HOME=$HOME/.codex` and set `AGENT_DESK_CWD_ROOT` to the root of the permitted working directories. Use absolute paths in the plist. Personal mode preserves Codex authorization settings and requires the default Agent Desk profile. If the launch result is unclear, check the window manually before you retry.
+- Set `AGENT_DESK_VIEW_ONLY=1` to disable user changes and background delivery while you check an imported copy.
+- Hooks and MCP cannot distinguish queued input from human input by the `user` role alone. If a linked turn exists, the dashboard asks for confirmation. Until you confirm, the server keeps only a fingerprint of the text in memory for up to five minutes. To confirm an answer, select the same option or retype the text and submit it in the dashboard. Use only the designated secure mechanisms for system permissions and secrets. The filter recognizes known formats and can miss other secrets.
 
-## Проверка и переход
+## Verification and migration
 
-`make check` проверяет форматирование, код и тесты. В CI команда `make integration` отдельно собирает Agent Desk и запускает его во временном профиле. Два тестовых диспетчера и исполнитель обмениваются сообщениями через HTTP и MCP. Проверка охватывает сохранение черновика после перезапуска, подтверждение получения новых условий и повторную приёмку. Тесты импорта сверяют контрольные суммы исходных баз и проверяют отказ при перезаписи данных.
+Run `make check` to check formatting, analyze the code and run the tests. In CI, `make integration` separately builds Agent Desk and starts it in a temporary profile. Two test dispatchers and a worker exchange messages over HTTP and MCP. The test checks that a draft survives a restart, that the recipient acknowledges new terms and that the dispatcher can repeat acceptance. Import tests verify the source database checksums and check that the importer refuses to overwrite data.
 
-Для отдельной проверки установленного Codex CLI запустите `make terminal`. Она использует временный профиль, локальную имитацию модели и псевдотерминал. В обычный CI эта проверка не входит.
+To check the installed Codex CLI separately, run `make terminal`. This check uses a temporary profile, a local model simulator and a pseudoterminal. It runs outside standard CI.
 
-Для проверки миграции остановите запись в копии или создайте согласованные резервные копии обеих баз средствами SQLite. Передайте каталог с questions.sqlite3 и assignments.sqlite3 команде `agent-desk import DIR` в пустом профиле при остановленной службе. Не копируйте открытый файл без данных WAL. Импорт сверяет ссылки и количество записей и откатывается целиком при ошибке. Любое расхождение, неизвестный владелец или непроверенный маршрут — повод оставить старую панель активной.
+To verify a migration, stop writes to the copy or use SQLite to create consistent backups of both databases. With the service stopped and an empty profile selected, run `agent-desk import DIR` with the directory that contains `questions.sqlite3` and `assignments.sqlite3`. Do not copy an open database file without its WAL data. The importer checks references and record counts and rolls back the entire import on error. Keep the old dashboard active if you find any discrepancy, unknown owner or unverified route.
 
-Перед рабочим переходом необходимы отдельное разрешение, проверка запуска в целевом терминале, список активных писателей и финальная сверка остановленных источников. Прежний Rex не должен одновременно писать в старую базу после переключения. До первой новой записи можно вернуть предыдущие точки входа. После записи сохраните обе версии и проверьте перенос разницы. Если перенос невозможен, восстановите новую службу. Не перезаписывайте старые базы.
+Before switching the live system, obtain separate approval, verify startup in the target terminal, list all active writers and perform a final comparison after stopping writes to both sources. Ensure that the old Rex process cannot write to the old database after the switch. Before the first new write, you can restore the previous entry points. After a write, keep both versions and verify that you can transfer the changes. If you cannot transfer them, restore the new service. Do not overwrite the old databases.
 
-[План и статус](docs/plans/20261218-agent-desk.md) · [Требования](docs/specs/agent-desk/spec.md) · [Сервер](docs/architecture/2026-12-18-agent-desk-backend.md) · [Панель](docs/architecture/2026-12-18-agent-desk-frontend.md)
+[Plan and status](docs/plans/20261218-agent-desk.md) · [Requirements](docs/specs/agent-desk/spec.md) · [Backend](docs/architecture/2026-12-18-agent-desk-backend.md) · [Frontend](docs/architecture/2026-12-18-agent-desk-frontend.md)
 
-## Лицензия
+## License
 
-Agent Desk распространяется по [лицензии MIT](LICENSE). Условия распространения встроенных компонентов приведены в [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+Agent Desk is available under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the distribution terms of bundled components.

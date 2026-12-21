@@ -1,5 +1,5 @@
 ---
-title: "Agent Desk · Сервер и интеграции"
+title: "Agent Desk · Server and integrations"
 type: backend-design
 status: draft
 updated: 2026-12-18
@@ -8,92 +8,92 @@ related_design: 2026-12-18-agent-desk-frontend.md
 contracts: ["#api"]
 ---
 
-# Agent Desk · Сервер и интеграции
+# Agent Desk · Server and integrations
 
-[Спецификация](../specs/agent-desk/spec.md) · [Панель](2026-12-18-agent-desk-frontend.md)
+[Specification](../specs/agent-desk/spec.md) · [Dashboard](2026-12-18-agent-desk-frontend.md)
 
-## 1. Границы
+## 1. Scope
 
-Один пользователь macOS управляет диалогами Codex. Пользовательский процесс `agent-desk serve` под управлением launchd обслуживает панель и владеет SQLite. Закрытие панели не останавливает доставку. ИИ-диспетчер принимает решения через навык. Терминал создаёт окна. Agent Desk хранит поручения и проверяет полномочия.
+One macOS user manages Codex conversations. The user process `agent-desk serve` runs under launchd, serves the dashboard and owns the SQLite database. Delivery continues when the user closes the dashboard. The AI dispatcher makes decisions through a skill. The terminal creates windows. Agent Desk stores assignments and checks permissions.
 
-Один исполняемый файл Go включает шаблоны, стили, HTMX и локальные сценарии. Отдельная сборка интерфейса и сетевой брокер пока не нужны. Цена общего процесса — перерыв в обслуживании всех модулей при его перезапуске. Изменения переживают сбой благодаря транзакциям и повторяемым операциям.
+One Go executable includes templates, styles, HTMX and local scripts. The application currently needs neither a separate frontend build nor a network broker. Restarting the shared process interrupts all modules. Transactions and idempotent operations preserve changes across failures.
 
-## 2. Модули и владельцы
+## 2. Modules and ownership
 
-| Модуль | Что хранит и проверяет | Что предоставляет |
+| Module | Data and checks | Operations |
 |---|---|---|
-| Sessions | Диалог, активное подключение, поколение подключения и возможности адаптера | Регистрация, сверка адреса, безопасный запуск и закрытие |
-| Assignments | Роли, полномочия, закрепление, условия и журнал поручения | Назначение, передача, отчёт, приёмка и отмена |
-| Questions | Темы, версии черновиков, вопросы, ответы и решения | Публикация, уточнение, история и архив |
-| Messaging | Адресованные уведомления, попытки и подтверждения | Постановка в очередь, выдача адресату и подтверждение |
+| Sessions | Conversation, active connection, connection generation and adapter capabilities | Register, verify the address, launch and close safely |
+| Assignments | Roles, permissions, pins, terms and assignment log | Assign, transfer, report, accept and cancel |
+| Questions | Topics, draft versions, questions, answers and decisions | Publish, clarify, view history and archive |
+| Messaging | Addressed notifications, delivery attempts and acknowledgments | Queue messages, deliver them to the recipient and record acknowledgments |
 
-Каждый модуль читает и меняет только свои таблицы, ведёт собственные миграции. Сводное представление собирается через операции чтения модулей. Одно действие внутри модуля сохраняет изменение, результат команды и запись для отправки в одной короткой транзакции. После фиксации обработчик передаёт запись в Messaging по стабильному идентификатору. При сбое повтор безопасен. Вызовы CLI, терминала и сети проходят вне транзакции.
+Each module reads and writes only its own tables and maintains its own migrations. The combined view uses the modules' read operations. For each action, the module stores the change, command result and outgoing record in one short transaction. After commit, a handler forwards the record to Messaging with a stable identifier. Retries are safe after a failure. CLI, terminal and network calls run outside the transaction.
 
-## 3. Данные и права
+## 3. Data and permissions
 
-- **Диалог.** Уникальный ключ — тип агента и внешний UUID диалога. Адрес терминала, панель, время последнего события и поколение принадлежат подключению. После возобновления старое поколение не может отключить новое. При неоднозначном адресе управление окном недоступно. Рабочий каталог и активная вкладка не доказывают принадлежность.
-- **Назначение.** В Assignments один действующий владелец на исполнителя. Разовая связь привязана к поручению. Закрепление хранится отдельно. Прямое разрешение пользователя содержит исполнителя, диспетчера и область действия. Нельзя использовать разовое разрешение повторно. Роли проверяются внутри операции, в том числе при конкурирующих назначениях.
-- **Поручение.** Хранятся автор, исполнитель, критерий, ограничения, версия условий, этап, срок следующего отчёта, препятствие и ссылки на вопросы. Каждый отчёт указывает версию условий. После изменения условий прежний результат остаётся в истории и требует повторной проверки. Решение по устаревшей версии отклоняется.
-- **Вопрос.** Стабильные ключи темы и вопроса уникальны у автора. Сообщения упорядочены внутри карточки. Каждая версия решения ссылается на исходный ответ, автора, канал и предыдущее решение. Черновики видны только пользователю. Версия черновика явная, без зависимости от SQLite rowid.
-- **Доступ.** Приватный каталог пользователя с режимом 0700, база и локальный сокет с режимом 0600. CLI, хуки и адаптер MCP используют Unix-сокет. Адаптер MCP сверяет _meta.threadId с привязкой диалога. UUID из аргументов модели не задаёт автора. Это не изолирует вредоносный процесс с правами того же пользователя.
+- **Conversation.** The agent type and external conversation UUID form the unique key. The connection owns the terminal address, pane, last event time and generation. After a conversation resumes, an older generation cannot disconnect the new one. An ambiguous address disables window controls. Neither the working directory nor the active tab proves ownership.
+- **Worker ownership.** Assignments allows one current owner per worker. A one-time association applies to one assignment. Pins are stored separately. An explicit user grant specifies the worker, dispatcher and scope. A one-time grant cannot be reused. Each operation checks roles, including when dispatchers compete for a worker.
+- **Assignment.** Records include the author, worker, criterion, constraints, terms revision, stage, next report deadline, blocker and links to questions. Each report identifies the terms revision. When the terms change, the previous result remains in history and requires a new review. The service rejects decisions on stale revisions.
+- **Question.** Stable topic and question keys are unique per author. Each card preserves message order. Each decision revision references the original answer, author, channel and previous decision. Only the user can see drafts. Drafts have an explicit revision independent of the SQLite rowid.
+- **Access.** The user's private directory has mode 0700. The database and local socket have mode 0600. The CLI, hooks and MCP adapter use a Unix socket. The MCP adapter checks `_meta.threadId` against the conversation binding. A UUID in model arguments cannot establish authorship. A malicious process running as the same user remains a threat.
 
 <a id="api"></a>
 
-## 4. Предлагаемые контракты v1
+## 4. Proposed v1 contracts
 
-Панель доступна на случайном порту 127.0.0.1. При открытии клиент меняет одноразовый код из фрагмента URL на локальную сессию, стирает фрагмент и получает HttpOnly SameSite=Strict cookie. Сервис проверяет Host, владельца сессии, Origin и защиту от CSRF при записи. Страницы и события требуют сессию. Все скрипты поставляются с приложением. Не выводить тексты сообщений, секреты и коды доступа в журналы.
+The dashboard listens on a random port on 127.0.0.1. On startup, the client exchanges a one-time code from the URL fragment for a local session, clears the fragment and receives an HttpOnly cookie with SameSite=Strict. For writes, the service checks Host, session ownership, Origin and CSRF protection. Pages and events require a session. The application bundles all scripts. Keep message text, secrets and access codes out of logs.
 
-### Панель
+### Dashboard
 
-- `GET /v1/view/{section}` возвращает HTML раздела sessions, questions, assignments, history или settings. Необязательные параметры sessionId, topicId, cursor — строки. Фильтры и курсор проверяются. Начальная страница содержит до 50 строк, продолжение даёт сервер.
-- `GET /v1/events` передаёт SSE с монотонным id, именем раздела и версией. Это сигнал перечитать представление. Клиент передаёт Last-Event-ID. При разрыве истории сервер посылает reset. Тексты ответов и черновиков в поток не включаются.
-- `POST /v1/actions/{operation}` принимает поля формы и возвращает актуальный HTML-фрагмент. Долгая операция возвращает 202 и идентификатор операции для последующего чтения через `GET /v1/operations/{id}`. Состояния pending, succeeded, failed. Успешная запись возвращает 200. Неизвестный результат перечитывают по тому же идентификатору.
+- `GET /v1/view/{section}` returns HTML for sessions, questions, assignments, history or settings. Optional string parameters include sessionId, topicId and cursor. The server validates filters and the cursor. The first page contains up to 50 rows. The server supplies the next cursor.
+- `GET /v1/events` sends server-sent events (SSE) with a monotonic id, section name and version. Each event tells the client to reload the view. The client sends Last-Event-ID. The server sends reset if the event history has a gap. The stream excludes answers and draft text.
+- `POST /v1/actions/{operation}` accepts form fields and returns an updated HTML fragment. Long operations return 202 and an operation ID for subsequent reads through `GET /v1/operations/{id}`. States are pending, succeeded and failed. A successful write returns 200. If the outcome is unknown, check it again with the same ID.
 
-### Команды и уведомления
+### Commands and notifications
 
-Для изменений обязательны requestId (UUID) и при изменении существующего объекта expectedRevision (целое число от нуля). Повтор того же запроса от того же субъекта возвращает тот же результат. Повтор ключа с иными данными даёт конфликт. Идентификаторы объектов — непустые строки, время — RFC 3339 с зоной. Необязательные поля пропускаются. Пустое значение не очищает данные без явной операции. Имена ниже логические, доступный набор зависит от канала.
+Each change requires a requestId (UUID). Changes to an existing object also require expectedRevision (a nonnegative integer). An identical retry from the same actor returns the same result. Reusing the key with different data causes a conflict. Object IDs are nonempty strings. Timestamps use RFC 3339 with a time zone. Omit unused optional fields. An empty value cannot clear data without an explicit operation. The names below are logical names. Available operations depend on the channel.
 
-| Операции | Вход помимо общих полей | Успех и граница доступа |
+| Operations | Input beyond common fields | Result and access |
 |---|---|---|
-| register, observe, disconnect | agent, threadId, connectionId, generation (целое), event, при наличии turnId | Доверенный адаптер получает sessionId и версию. Устаревшее событие игнорируется |
-| startDispatcher, grant, pin, detach | Для запуска рабочий каталог. Для связи dispatcherId, workerId, режим once или pinned, при разовой связи assignmentId | Только пользователь. Результат — операция запуска или состояние связи |
-| assign, report, amend, review, cancel | Для назначения taskId общей задачи, task, criterion, constraints, workerId либо новый запуск. При создании задачи допустим maxParallel (положительное целое). Далее assignmentId и соответственно отчёт, поправка, решение или причина | Назначает диспетчер. Исполнитель сообщает ход. Поправка требует указания пользователя. Принимает диспетчер. Отменяет пользователь или уполномоченный диспетчер |
-| publish, draft, answer, clarify, resolve, archive, restore | Для публикации topicKey, questionKey, text, impact. Для ответов questionId и text либо ссылка на подтверждённый ввод. Для решения messageId, decision, limitations. Для архива topicId | Агент работает со своими вопросами. Черновик, прямой ответ и архив доступны пользователю. Результат — идентификатор и версия |
-| pending, acknowledge | Для чтения необязательный cursor. Для подтверждения messageId | Только адресат. Чтение возвращает сообщения и следующий курсор, подтверждение меняет состояние доставки |
-| previewCleanup, cleanup | Категория и граница времени, затем идентификатор предварительного просмотра | Пользователь получает состав и объём или число удалённых записей. Изменившийся набор требует нового просмотра |
+| register, observe, disconnect | agent, threadId, connectionId, generation (integer), event and turnId if available | The trusted adapter receives sessionId and revision. The service ignores stale events |
+| startDispatcher, grant, pin, detach | Working directory for launch. For an association, dispatcherId, workerId, mode once or pinned, and assignmentId for a one-time association | User only. Returns a launch operation or association state |
+| assign, report, amend, review, cancel | To assign, supply the shared taskId, task, criterion, constraints and either workerId or a new launch. Task creation accepts maxParallel (positive integer). Later operations take assignmentId and a report, amendment, decision or reason, respectively | The dispatcher assigns and accepts work. The worker reports progress. An amendment requires a user instruction. The user or an authorized dispatcher can cancel |
+| publish, draft, answer, clarify, resolve, archive, restore | To publish, supply topicKey, questionKey, text and impact. Answers take questionId and either text or a reference to confirmed input. Decisions take messageId, decision and limitations. Archiving takes topicId | Agents manage their own questions. The user can draft, answer directly and archive. Returns an ID and revision |
+| pending, acknowledge | Optional cursor for reads. Supply messageId to acknowledge | Recipient only. Reads return messages and the next cursor. Acknowledgment changes delivery status |
+| previewCleanup, cleanup | Category and cutoff time, then the preview ID | The user receives a list and data volume or the number of deleted records. Any change to the set requires a new preview |
 
-Предельный размер входа 256 КиБ, одного текста 64 КиБ. Проверять до записи. Для панели ошибки включают безопасное пояснение, код и идентификатор запроса. Для MCP и CLI код тот же. 400 invalid_request, 401 unauthenticated, 403 forbidden, 404 not_found, 409 stale_revision или duplicate_key, 422 invalid_transition, 503 unavailable. Старые клиенты игнорируют дополнительные необязательные поля. Несовместимое изменение требует новой версии. Адаптер MCP сохраняет существующие имена инструментов на время перехода и переводит их в команды v1.
+Limit input to 256 KiB and each text field to 64 KiB. Validate before writing. Dashboard errors include a safe explanation, code and request ID. MCP and CLI use the same codes. The mappings are 400 invalid_request, 401 unauthenticated, 403 forbidden, 404 not_found, 409 stale_revision or duplicate_key, 422 invalid_transition and 503 unavailable. Older clients ignore additional optional fields. Breaking changes require a new version. During migration, the MCP adapter retains existing tool names and translates them into v1 commands.
 
-## 5. Поведение и восстановление
+## 5. Behavior and recovery
 
-### Доставка в Codex
+### Delivery to Codex
 
-Messaging сохраняет messageId и целевой диалог. Адаптер передаёт через `codex queue --thread <uuid> --message <уведомление>` только маркер и идентификатор. Для разрешённого возобновления неактивного диалога добавляет `--resume`. Статус команды не подтверждает чтение. Получатель читает свои сообщения через MCP и подтверждает конкретный идентификатор. После подтверждения повторный запрос не вызывает повторного исполнения. Получатель также проверяет необработанные сообщения при следующем запуске.
+Messaging stores the messageId and target conversation. The adapter sends only a marker and an ID through `codex queue --thread <uuid> --message <notification>`. It adds `--resume` when authorized to resume an inactive conversation. Command status cannot confirm that the recipient read the message. The recipient reads its messages through MCP and acknowledges each specific ID. A retry after acknowledgment cannot trigger duplicate execution. The recipient also checks for unprocessed messages on its next startup.
 
-Начальный режим — до трёх попыток с таймаутом 10 с и паузами 2 и 10 с при подтверждённом сбое. Если результат неизвестен, сначала сверить состояние. После исчерпания попыток показать причину и ручной повтор с тем же messageId. Не дублировать через peer-chat. После перезапуска восстановить незавершённые отправки. Отложенная доставка не блокирует независимую работу.
+Initially, allow up to three attempts with a 10-second timeout. After confirmed failures, wait 2 seconds before the second attempt and 10 seconds before the third. If the outcome is unknown, check the state first. When attempts run out, show the reason and offer a manual retry with the same messageId. Avoid duplicate delivery through peer-chat. Recover unfinished deliveries after restart. Deferred delivery lets independent work continue.
 
-### Управление
+### Control
 
-Создание окна получает operationId до вызова терминала. При неясном результате сверить уже созданное окно. Без уверенной привязки запретить автоматический повтор и закрытие. Лимит хранится на уровне общей задачи taskId. Проверка и резервирование места для каждого её поручения атомарны. Место удерживается при проверке и доработке до приёмки, подтверждённой отмены или подтверждённого отказа запуска. Без явного лимита общего ограничения нет.
+Assign an operationId before calling the terminal to create a window. If the outcome is unclear, check whether the window already exists. Disable automatic retries and closure until the binding is certain. The shared taskId owns the concurrency limit. Check and reserve a slot atomically for each assignment. Review and rework occupy the slot until acceptance, confirmed cancellation or confirmed launch failure. Without an explicit limit, the task has no overall cap.
 
-Путь поручения — к передаче → передано после подтверждения → в работе → на проверке → принято. Возврат с причиной снова открывает работу. Срок и блокировка не меняют этап. Изменение от пользователя записывается вместе с уведомлением диспетчеру. После потери связи отчёт остаётся доступен. Передача при ручном отключении по В5 требует подтверждения преемника до атомарной смены владельца. Закрытие по В1 и В8 возможно только при доказанном владении созданным окном и отсутствии новой работы. При сомнении сохранить окно и показать причину.
+An assignment moves from ready for delivery → delivered after acknowledgment → in progress → in review → accepted. Returning work with a reason reopens it. Deadlines and blockers do not change the stage. Record a user amendment together with a notification to the dispatcher. Reports remain available after disconnection. For a transfer on manual disconnection under Q5, obtain confirmation from the replacement before changing ownership atomically. Under Q1 and Q8, close a window only with proof of ownership of the created window and confirmation that no new work has started. If uncertain, keep the window open and show the reason.
 
-### Ответы
+### Answers
 
-При открытых вопросах адаптер временно сопоставляет обычный ввод с диалогом и ходом. Защищённые запросы исключаются до записи. Полный разговор не копируется. Модель предлагает связь по идентификатору хода, сервер проверяет владельца, источник, версию карточки и исходный текст. Служебные уведомления никогда не считаются ответом. При отсутствии надёжного признака происхождения, потере временной записи или риске раскрытия секрета исходный текст не сохраняется автоматически. Для обычного решения доступно подтверждение в панели. Это ограниченный режим до проверки источника ввода.
+While questions are open, the adapter temporarily associates ordinary input with a conversation and turn. Exclude protected requests before storage. Do not copy the full conversation. The model proposes a link by turn ID. The server checks the owner, source, card revision and original text. Service notifications can never count as answers. If the source is uncertain, the temporary record is missing or the text could disclose a secret, do not store the original text automatically. For ordinary decisions, the user can confirm in the dashboard. This fallback applies until input provenance can be verified.
 
-Встречное уточнение не закрывает вопрос. Разные ответы сохраняются с каналом и временем. Явная поправка создаёт новую версию. При неоднозначном конфликте карточка снова открыта, зависимое действие приостановлено. Черновик другого окна не затирается.
+A follow-up question leaves the original question open. Store different answers with the channel and time. An explicit correction creates a new revision. If a conflict is ambiguous, reopen the card and pause dependent actions. Preserve drafts from other windows.
 
-## 6. Переход и проверка
+## 6. Migration and verification
 
-Исходные механизмы в ~/.agents включали панель вопросов, журнал поручений, сервер MCP и запуск исполнителей. Плагин проекта поставляет навыки agent-questions и dispatcher, хуки и MCP. Команда doctor проверяет совместимость версий и доступность функций адаптеров. Интеграции терминалов отвечают за показ и управление окнами, интеграции агентов — за адрес и события диалога. В первом выпуске проверяется agterm. Существующий маршрут Rex сохраняется до проверки замены.
+The original tools in `~/.agents` included the questions dashboard, assignment log, MCP server and worker launcher. The project plugin supplies the agent-questions and dispatcher skills, hooks and MCP. The doctor command checks version compatibility and adapter capabilities. Terminal integrations display and manage windows. Agent integrations handle conversation addresses and events. The first release targets agterm for verification. Keep the existing Rex route until its replacement passes verification.
 
-Сначала импортировать согласованные копии questions.sqlite3 и assignments.sqlite3 в отдельную базу. Сохранить идентификаторы, порядок сообщений, исходных владельцев, подтверждения, решения, ограничения, черновики, архив, сроки и ревизии отчётов. Для старого blocked или question сохранить причину отдельно от этапа. Не угадывать отсутствующего владельца. Несопоставленные записи показать в отчёте. Расхождение ссылок, значений или количества блокирует переключение.
+First import consistent copies of questions.sqlite3 and assignments.sqlite3 into a separate database. Preserve identifiers, message order, original owners, acknowledgments, decisions, limitations, drafts, archive, deadlines and report revisions. For legacy blocked or question states, store the reason separately from the stage. Never guess a missing owner. Report unmatched records. Any discrepancy in references, values or counts blocks migration.
 
-При переходе закрыть запись старым клиентам, сверить последний снимок, повторить импорт и только затем переключить ярлык и плагин. Исключить одновременную запись старого и нового адаптеров. До первой новой записи можно вернуть прежние точки входа. После записи сначала остановить изменения и сохранить новую базу. Возврат допустим только после проверенного переноса разницы без потерь. При несовместимых данных восстановить новую версию сервиса. Старые файлы не удалять.
+During cutover, disable writes from old clients, verify the final snapshot and repeat the import before switching the shortcut and plugin. Prevent simultaneous writes by the old and new adapters. Before the first new write, the old entry points can be restored. After a new write, first stop changes and preserve the new database. Roll back only after verifying that all differences transferred without loss. If the data is incompatible, restore the new service version. Keep the old files.
 
-Предложение В3 и В7 ограничивает автоматическую очистку техническими событиями. Перед ручным удалением повторно проверить защищённые связи в транзакции. Отделить объём данных от размера файла. Сжатие выполнять отдельно при свободном месте и отсутствии активной записи.
+Q3 and Q7 propose limiting automatic cleanup to technical events. Before manual deletion, recheck protected links within the transaction. Report data volume separately from file size. Compact the database separately when enough space is available and no writes are active.
 
-### Границы эксперимента
+### Experiment limits
 
-Codex CLI 0.179.0, отдельные HOME и CODEX_HOME, локальный HTTP-имитатор Responses, временный app-server на Unix-сокете. Начальный exec, queue с возобновлением, ещё одна queue во время ответа и exec resume дали четыре последовательных входа в одном диалоге. Хуки SessionStart, UserPromptSubmit, Stop и SessionEnd зарегистрированы для двух запусков exec. Для двух сообщений queue в журнале тестового обработчика этих событий нет. Все четыре сообщения имеют роль user. Вывод ограничен этим стендом. До включения автоматического привязывания ответов проверить происхождение на реальном вводе TUI. До отказа от прежней доставки проверить MCP-подтверждение в терминале и восстановление после сбоя.
+The experiment used Codex CLI 0.179.0, isolated HOME and CODEX_HOME directories, a local HTTP stub for Responses and a temporary app-server on a Unix socket. An initial exec, queue with resume, another queue during a response and exec resume produced four consecutive inputs in one conversation. The test handler logged SessionStart, UserPromptSubmit, Stop and SessionEnd for the two exec runs. It logged none of these events for the two queue messages. All four messages had the user role. These findings apply only to this setup. Verify the source of real TUI input before enabling automatic answer matching. Verify MCP acknowledgment in the terminal and recovery after failure before retiring the previous delivery mechanism.

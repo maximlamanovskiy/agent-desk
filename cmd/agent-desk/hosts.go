@@ -18,7 +18,7 @@ func runtimeHosts() sessions.Runtime {
 	r := sessions.Runtime{Registry: host.Registry{Agent: agent}}
 	value := os.Getenv("AGENT_DESK_LAUNCH")
 	if value == "dry" {
-		r.Entries = []host.Entry{{ID: "dry", Label: "Имитация", Simulation: true, SessionHost: dry.Host{}}}
+		r.Entries = []host.Entry{{ID: "dry", Label: "Simulation", Simulation: true, SessionHost: dry.Host{}}}
 		return r
 	}
 	for _, kind := range strings.Split(value, ",") {

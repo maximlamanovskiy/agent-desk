@@ -16,11 +16,11 @@ func data(_ context.Context, c contract.Command) (contract.Result, error) {
 func TestViews(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ path, want string }{
-		{"sessions", "На связи"},
+		{"sessions", "Connected"},
 		{"questions", "1234567890123456789"},
-		{"history", "Подтвердить ответ из чата"},
-		{"assignments", "В работе"},
-		{"settings", "15 Б"},
+		{"history", "Confirm chat answer"},
+		{"assignments", "In progress"},
+		{"settings", "15 B"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			t.Parallel()
@@ -78,7 +78,7 @@ func TestDisconnectedDispatcherHeader(t *testing.T) {
 	}))
 	w := b.send("/v1/view/sessions", nil)
 	html := w.Body.String()
-	if w.Code != 200 || !strings.Contains(html, "Диспетчер отключён · Thread") || !strings.Contains(html, `data-id="w"`) || strings.Contains(html, `data-id="d"`) {
+	if w.Code != 200 || !strings.Contains(html, "Dispatcher offline · Thread") || !strings.Contains(html, `data-id="w"`) || strings.Contains(html, `data-id="d"`) {
 		t.Fatal("unexpected session group", w.Code)
 	}
 }

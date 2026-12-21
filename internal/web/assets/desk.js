@@ -1,4 +1,6 @@
 "use strict"
+const language=document.documentElement.lang
+const tr=(en,ru)=>language==="ru"?ru:en
 const byId=id=>document.getElementById(id)
 const screenNode=byId("screen")
 const network=byId("network")
@@ -54,7 +56,7 @@ function highlight(){
  }
 }
 async function load(){
- if(writes||dirty.size){network.textContent="Есть изменения. Сохраните ввод или обновите экран.";return}
+ if(writes||dirty.size){network.textContent=tr("Changes pending. Save your edits or refresh.","Есть изменения. Сохраните ввод или обновите экран.");return}
  const seq=++sequence
  try{
  const response=await fetch(path())
@@ -70,14 +72,19 @@ async function load(){
  htmx.process(screenNode)
  highlight()
  recover()
- last=new Date().toLocaleTimeString()
- network.textContent="Обновлено в "+last
- }catch{network.textContent="Нет связи. Последнее обновление "+last}
+ last=new Date().toLocaleTimeString(language)
+ network.textContent=tr("Updated at ","Обновлено в ")+last
+ }catch{network.textContent=tr("Disconnected. Last update ","Нет связи. Последнее обновление ")+last}
 }
 function leave(){
- if(dirty.size&&!confirm("Несохранённый ввод исчезнет. Продолжить?"))return false
+ if(dirty.size&&!confirm(tr("Discard unsaved edits and continue?","Несохранённый ввод исчезнет. Продолжить?")))return false
  dirty.clear()
  return true
+}
+byId("language").onclick=()=>{
+ if(writes||!leave())return
+ document.cookie="agent_desk_language="+(language==="en"?"ru":"en")+"; Path=/; Max-Age=31536000; SameSite=Strict"
+ location.reload()
 }
 function connect(){
  source?.close()
@@ -91,7 +98,7 @@ function connect(){
  }
  source.addEventListener("reset",changed)
  source.addEventListener("refresh",changed)
- source.onerror=()=>{network.textContent="Нет связи. Последнее обновление "+last}
+ source.onerror=()=>{network.textContent=tr("Disconnected. Last update ","Нет связи. Последнее обновление ")+last}
  source.onopen=()=>load()
 }
 async function start(){
@@ -100,11 +107,11 @@ async function start(){
  try{
  const res=await fetch("/v1/session",{method:"POST",body:new URLSearchParams({code})})
  if(!res.ok){warn(await res.text());return}
- if(!window.htmx){warn("Не удалось загрузить панель. Обновите страницу.");return}
+ if(!window.htmx){warn(tr("Could not load the panel. Refresh the page.","Не удалось загрузить панель. Обновите страницу."));return}
  csrf=res.headers.get("X-CSRF-Token")
  await load()
  connect()
- }catch{network.textContent="Нет связи. Откройте Agent Desk заново."}
+ }catch{network.textContent=tr("Disconnected. Reopen Agent Desk.","Нет связи. Откройте Agent Desk заново.")}
 }
 
 document.addEventListener("input",e=>{
@@ -159,7 +166,7 @@ async function compare(form){
  for(const element of wrap.querySelectorAll("form,button,a"))element.remove()
  for(const d of wrap.querySelectorAll("[id]"))d.removeAttribute("id")
 
- if(text)wrap.append(document.createTextNode("Черновик на сервере — "+text.value))
+ if(text)wrap.append(document.createTextNode(tr("Server draft — ","Черновик на сервере — ")+text.value))
  byId("current").replaceChildren(wrap)
  byId("conflict").showModal()
 }
@@ -181,11 +188,11 @@ document.addEventListener("htmx:afterRequest",e=>{
  const {elt,xhr}=e.detail
  writes=Math.max(0,writes-1)
  elt.querySelectorAll("[data-busy]").forEach(el=>{el.disabled=false;delete el.dataset.busy})
- if(!xhr.status||xhr.status>=500){warn("Результат неизвестен. Повторите тот же запрос без изменений.");return}
+ if(!xhr.status||xhr.status>=500){warn(tr("Outcome unknown. Retry with the same request.","Результат неизвестен. Повторите тот же запрос без изменений."));return}
  delete elt.dataset.request
  if(xhr.status>=400){
  warn(xhr.responseText)
- if(xhr.status===409)compare(elt).catch(()=>warn("Не удалось прочитать текущую версию. Ввод сохранён в окне."))
+ if(xhr.status===409)compare(elt).catch(()=>warn(tr("Could not load the current version. Your edits are still in this window.","Не удалось прочитать текущую версию. Ввод сохранён в окне.")))
  return
  }
  feedback.removeAttribute("role")
@@ -202,9 +209,9 @@ async function statusCheck(attempt=0){
  if(!res.ok){warn(await res.text());return}
  feedback.innerHTML=await res.text()
  if(res.status===202&&attempt<20)setTimeout(()=>statusCheck(attempt+1),1500)
- else if(res.status===202)warn('Нет подтверждения запуска. Перед повтором проверьте список сессий.')
+ else if(res.status===202)warn(tr("Launch unconfirmed. Check the sessions list before retrying.","Нет подтверждения запуска. Перед повтором проверьте список сессий."))
  else load()
- }catch{warn("Нет связи. Проверьте запуск в сессиях.")}
+ }catch{warn(tr("Disconnected. Check the launch in Sessions.","Нет связи. Проверьте запуск в сессиях."))}
 }
 start()
 

@@ -91,18 +91,18 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
-		"target_required":    {422, "Откройте панель в нужном окне и повторите запуск."},
-		"host_unavailable":   {422, "Среда недоступна. Проверьте настройки службы."},
-		"cwd_denied":         {422, "Рабочий каталог недоступен для запуска. Выберите каталог в разрешённой папке."},
-		"launch_disabled":    {422, "Запуск сессий отключён. Проверьте конфигурацию службы."},
-		"invalid_request":    {400, "Проверьте поля и размер запроса."},
-		"forbidden":          {403, "Действие недоступно. Проверьте владельца и адрес панели."},
-		"unauthenticated":    {401, "Откройте панель заново через Agent Desk."},
-		"not_found":          {404, "Запись отсутствует."},
-		"stale_revision":     {409, "Данные изменились. Сверьте версии перед отправкой."},
-		"duplicate_key":      {409, "Этот запрос уже выполнен с другими данными."},
-		"invalid_transition": {422, "Действие недоступно в текущем состоянии."},
-		"unavailable":        {503, "Сервис недоступен. Повторите запрос позже."},
+		"target_required":    {422, "Open the panel in the target window and try launching again."},
+		"host_unavailable":   {422, "Environment unavailable. Check the service settings."},
+		"cwd_denied":         {422, "Cannot launch in this directory. Choose a directory under the allowed root."},
+		"launch_disabled":    {422, "Session launches are disabled. Check the service configuration."},
+		"invalid_request":    {400, "Check the request fields and size."},
+		"forbidden":          {403, "Action unavailable. Check the owner and panel address."},
+		"unauthenticated":    {401, "Reopen the panel through Agent Desk."},
+		"not_found":          {404, "Record not found."},
+		"stale_revision":     {409, "Data changed. Compare versions before submitting."},
+		"duplicate_key":      {409, "This request already ran with different data."},
+		"invalid_transition": {422, "Action unavailable in the current state."},
+		"unavailable":        {503, "Service unavailable. Try again later."},
 	}
 	code := err.Error()
 	reason, ok := reasons[code]
@@ -110,7 +110,7 @@ func failure(w http.ResponseWriter, err error, key string) {
 		code = "unavailable"
 		reason = reasons[code]
 	}
-	http.Error(w, reason.message+" "+code+" "+key, reason.status)
+	http.Error(w, translate(w.Header().Get("Content-Language"), reason.message)+" "+code+" "+key, reason.status)
 }
 
 func protected(fields map[string]string) bool {
@@ -129,7 +129,7 @@ func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error, 
 			items, _ := rows["sessions"].([]map[string]any)
 			for _, item := range items {
 				if owner, _ := item["owner"].(string); owner != "" {
-					http.Error(w, "Действующий диспетчер — "+owner, http.StatusForbidden)
+					http.Error(w, translate(w.Header().Get("Content-Language"), "Current dispatcher —")+" "+owner, http.StatusForbidden)
 					return
 				}
 			}

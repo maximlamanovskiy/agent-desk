@@ -14,9 +14,10 @@ const origin = "http://127.0.0.1:42019"
 const requestID = "09c0fbb3-e121-4676-b78e-0bde394a0502"
 
 type browser struct {
-	server *Server
-	token  string
-	cookie *http.Cookie
+	server   *Server
+	token    string
+	cookie   *http.Cookie
+	language string
 }
 
 func (b browser) send(path string, fields url.Values) *httptest.ResponseRecorder {
@@ -29,6 +30,9 @@ func (b browser) send(path string, fields url.Values) *httptest.ResponseRecorder
 	r.Header.Set("Origin", origin)
 	if b.cookie != nil {
 		r.AddCookie(b.cookie)
+	}
+	if b.language != "" {
+		r.AddCookie(&http.Cookie{Name: "agent_desk_language", Value: b.language})
 	}
 	r.Header.Set("X-CSRF-Token", b.token)
 	w := httptest.NewRecorder()
@@ -103,7 +107,7 @@ func TestUserCommand(t *testing.T) {
 		return contract.Result{"revision": 1}, nil
 	}))
 	f := url.Values{"requestId": {requestID}, "text": {"variant"}, "questionId": {"q"}, "expectedRevision": {"1"}, "draftRevision": {"0"}}
-	if w := b.send("/v1/actions/draft", f); w.Code != 200 || !strings.Contains(w.Body.String(), "Черновик сохранён") {
+	if w := b.send("/v1/actions/draft", f); w.Code != 200 || !strings.Contains(w.Body.String(), "Draft saved") {
 		t.Fatal(w.Code)
 	}
 }

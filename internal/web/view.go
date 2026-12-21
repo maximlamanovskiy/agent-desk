@@ -11,13 +11,19 @@ import (
 	"time"
 )
 
-var pages = template.Must(template.New("desk").Funcs(template.FuncMap{
-	"label": label, "when": when, "overdue": overdue, "active": active,
-}).ParseFS(files, "templates/*.html"))
+var pages = map[string]*template.Template{"en": templates("en"), "ru": templates("ru")}
+
+func templates(lang string) *template.Template {
+	tr := func(value string) string { return translate(lang, value) }
+	return template.Must(template.New("desk").Funcs(template.FuncMap{
+		"language": func() string { return lang }, "tr": tr,
+		"label": func(key string) string { return tr(label(key)) }, "when": when, "overdue": overdue, "active": active,
+	}).ParseFS(files, "templates/*.html"))
+}
 
 func render(w http.ResponseWriter, name string, value any) {
 	var body bytes.Buffer
-	if err := pages.ExecuteTemplate(&body, name, value); err != nil {
+	if err := pages[w.Header().Get("Content-Language")].ExecuteTemplate(&body, name, value); err != nil {
 		failure(w, err, "")
 		return
 	}
@@ -97,12 +103,12 @@ func when(value string) string {
 
 func label(key string) string {
 	labels := map[string]string{
-		"sessions": "Сессии", "questions": "Вопросы", "assignments": "Поручения", "history": "История", "settings": "Настройки",
-		"blocking": "Блокирует", "decision": "Нужно решение", "later": "Можно позже",
-		"reserved": "Запуск", "prepared": "К передаче", "delivered": "Передано", "working": "В работе", "review": "На проверке", "accepted": "Принято", "cancelling": "Отмена", "cancelled": "Отменено", "failed": "Ошибка",
-		"blocked": "Заблокировано", "question": "Ждёт ответа", "agent": "Агент", "chat": "Чат", "panel": "Панель", "legacy": "Из прежней базы", "user": "Пользователь",
-		"received": "Получено", "pending": "Ждёт подтверждения", "confirmed": "Получено", "connected": "На связи", "disconnected": "Нет связи", "online": "На связи", "offline": "Нет связи", "active": "Активна", "idle": "Ожидание", "running": "Работает", "sent": "Отправлено", "acknowledged": "Получено", "queued": "В очереди", "ready": "Готово к отправке", "uncertain": "Доставка не подтверждена", "sending": "Отправка", "unknown": "Нет подтверждения",
-		"dispatcher": "Диспетчер", "worker": "Исполнитель", "independent": "Самостоятельная",
+		"sessions": "Sessions", "questions": "Questions", "assignments": "Assignments", "history": "History", "settings": "Settings",
+		"blocking": "Blocking", "decision": "Decision needed", "later": "Can wait",
+		"reserved": "Launching", "prepared": "Ready for handoff", "delivered": "Delivered", "working": "In progress", "review": "In review", "accepted": "Accepted", "cancelling": "Cancelling", "cancelled": "Cancelled", "failed": "Failed",
+		"blocked": "Blocked", "question": "Awaiting answer", "agent": "Agent", "chat": "Chat", "panel": "Panel", "legacy": "Imported", "user": "User",
+		"received": "Received", "pending": "Awaiting confirmation", "confirmed": "Received", "connected": "Connected", "disconnected": "Disconnected", "online": "Connected", "offline": "Disconnected", "active": "Active", "idle": "Idle", "running": "Running", "sent": "Sent", "acknowledged": "Received", "queued": "Queued", "ready": "Ready to send", "uncertain": "Delivery unconfirmed", "sending": "Sending", "unknown": "Unconfirmed",
+		"dispatcher": "Dispatcher", "worker": "Worker", "independent": "Independent",
 	}
 	if v, ok := labels[key]; ok {
 		return v

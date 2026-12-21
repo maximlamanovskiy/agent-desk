@@ -2,7 +2,7 @@ package codex
 
 func (Adapter) Prompt(dispatcher bool) string {
 	if dispatcher {
-		return "Используй навык $agent-desk:dispatcher. Ожидай задачи пользователя."
+		return "Use the $agent-desk:dispatcher skill. Wait for the user to assign a task."
 	}
-	return "Ожидай поручения диспетчера. Ответь только «Готов»."
+	return "Wait for an assignment from the dispatcher. Reply only with “Ready”."
 }
