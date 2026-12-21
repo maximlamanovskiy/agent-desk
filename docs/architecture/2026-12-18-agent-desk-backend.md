@@ -97,3 +97,11 @@ Q3 and Q7 propose limiting automatic cleanup to technical events. Before manual 
 ### Experiment limits
 
 The experiment used Codex CLI 0.179.0, isolated HOME and CODEX_HOME directories, a local HTTP stub for Responses and a temporary app-server on a Unix socket. An initial exec, queue with resume, another queue during a response and exec resume produced four consecutive inputs in one conversation. The test handler logged SessionStart, UserPromptSubmit, Stop and SessionEnd for the two exec runs. It logged none of these events for the two queue messages. All four messages had the user role. These findings apply only to this setup. Verify the source of real TUI input before enabling automatic answer matching. Verify MCP acknowledgment in the terminal and recovery after failure before retiring the previous delivery mechanism.
+
+## Bulk pins for independent sessions
+
+For requirements 2.2 and 2.3, a connected dispatcher can call `list_independent_sessions` for a paged list of thread IDs and a digest of the complete set and connection generations. `request_independent_pins` takes this snapshot and a fresh batch ID. A changed set requires another preview. MCP identifies the dispatcher from thread metadata. It cannot grant consent. Chat text and agent arguments do not authenticate a panel user.
+
+The assignments module stores one pending batch per dispatcher in an additive SQLite table. Each candidate has a connection generation. A new request replaces the previous batch. A pin or assignment invalidates that candidate even if ownership ends before confirmation. In Sessions, the user reviews the dispatcher and IDs and can decline or pin the listed sessions within ten minutes. The decision consumes the server-generated batch reference and writes ordinary pins in one transaction. Recheck connection generations and roles, skip unavailable candidates and preserve all current work. Request replay uses the existing command journal.
+
+Ship the service and skill together. Older binaries ignore pending rows and understand completed pins. Verify with temporary SQLite databases, the panel and MCP boundary tests. No live migration or deployment is part of this change.

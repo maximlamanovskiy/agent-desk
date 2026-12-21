@@ -70,6 +70,31 @@ func TestAssignmentAcrossRestart(t *testing.T) {
 	r.contains("assignments", "no screenshots")
 	r.contains("sessions", "Thread")
 	r.contains("settings", "Technical event retention")
+	r.bulkPins(dispatcher, worker)
+}
+
+func (r *rehearsal) bulkPins(dispatcher, worker string) {
+	r.Helper()
+	r.hook(requestID(), "")
+	view := r.mcp(dispatcher, "list_independent_sessions", fields{})
+	if len(view["sessionIds"].([]any)) != 2 {
+		r.Fatal(view)
+	}
+	args := fields{"snapshot": view["snapshot"], "batchId": "demo"}
+	request := r.mcp(dispatcher, "request_independent_pins", args)
+	ref := request["reference"].(string)
+	r.contains("sessions", ref)
+	r.contains("sessions", "Pin listed sessions")
+	if len(r.mcp(dispatcher, "list_assignments", fields{})["pins"].([]any)) != 0 {
+		r.Fatal("pinned without consent")
+	}
+	r.post("decidePins", url.Values{"reference": {ref}, "decision": {"pin"}})
+	r.post("detach", url.Values{"dispatcherId": {dispatcher}, "workerId": {worker}})
+	r.mcp(dispatcher, "request_independent_pins", args)
+	pins := r.mcp(dispatcher, "list_assignments", fields{})["pins"].([]any)
+	if len(pins) != 1 || pins[0].(fields)["workerId"] == worker {
+		r.Fatal(pins)
+	}
 }
 
 func (r *rehearsal) resolve(worker string) {

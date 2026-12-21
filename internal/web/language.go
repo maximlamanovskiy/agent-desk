@@ -1,10 +1,16 @@
 package web
 
 var russian = map[string]string{
-	"Cancelling":     "Отмена",
-	"Connecting…":    "Подключение…",
-	"Refresh":        "Обновить",
-	"Server version": "Версия на сервере",
+	"Pin sessions to dispatcher": "Закрепить сессии за диспетчером",
+	"Only listed sessions that remain open and independent will be pinned until you unpin them. Current tasks will continue.": "За диспетчером закрепятся только сессии из списка, которые остались открытыми и самостоятельными. Текущие задачи продолжатся. Сессии можно открепить в любой момент.",
+	"Pin listed sessions": "Закрепить сессии из списка",
+	"Decline request":     "Отклонить запрос",
+	"Sessions pinned":     "Закреплено сессий",
+	"Request declined.":   "Запрос отклонён.",
+	"Cancelling":          "Отмена",
+	"Connecting…":         "Подключение…",
+	"Refresh":             "Обновить",
+	"Server version":      "Версия на сервере",
 	"Your edits are still in the form. Copy any text you need before refreshing.": "Местный ввод остался в форме. Скопируйте нужный текст перед обновлением.",
 	"Return to form":      "Вернуться к вводу",
 	"Threads":             "Диалоги",

@@ -13,6 +13,8 @@ type tool struct {
 }
 
 var tools = []tool{
+	{"list_independent_sessions", "independent", "List open independent session IDs as the current dispatcher. Follow cursor. The snapshot covers all pages.", "", "cursor"},
+	{"request_independent_pins", "requestPins", "Ask the panel user to pin all sessions in this snapshot to this dispatcher. Use a fresh batchId per user request and reuse it on retry. Does not grant access.", "snapshot batchId", "requestId"},
 	{"receipts", "receipts", "Review delivery state by object and revision. Only received means confirmed.", "", "cursor"},
 	{"pending", "pending", "Read notifications for this thread. Follow the cursor until exhausted.", "", "cursor"},
 	{"acknowledge", "acknowledge", "Confirm processing of a specific notification.", "messageId", "requestId"},

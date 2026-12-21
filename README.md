@@ -120,6 +120,8 @@ Run `agent-desk open` to open a browser. Use `agent-desk overlay questions` for 
 
 In **Sessions**, select **Start dispatcher** and choose a host. To use an existing thread, invoke the `$agent-desk:dispatcher` skill in that thread, then select **Make dispatcher** in the dashboard. To change the host for new assignments, select **Apply to workers** on the dispatcher card. Existing threads keep their current host.
 
+To pin all open independent sessions, ask the dispatcher to pin them. In **Sessions**, review the dispatcher ID and the list, then select **Pin listed sessions** or **Decline request** within ten minutes. A new request from the same dispatcher replaces the previous one. Agent Desk skips sessions that closed, reconnected or acquired an owner. Sessions opened later stay independent. Select **Dispatcher connection** → **Unpin** to remove a pin without interrupting an assignment.
+
 - **agterm** opens a separate background tab in the window where you opened the dashboard. If you switch windows, you can update the target on the dispatcher card.
 - **Codex Desktop** creates a local thread through Codex App Server. The service associates the thread ID with the assignment or role before it sends the first prompt. When you start a dispatcher in a personal profile, the service tries to open the thread through `codex://threads/<id>`. Workers run in the background. **Open session** requests a switch to a specific thread. A successful request does not confirm that the window appeared.
 - In a browser, you can use Desktop. In the agterm panel, you can choose either host if the service allows both. A missing terminal address does not imply Desktop.

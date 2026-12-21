@@ -7,6 +7,15 @@
 {{end}}
 
 {{define "sessions"}}
+{{range .pinRequests}}
+<article class="card">
+<strong>{{tr "Pin sessions to dispatcher"}} {{.dispatcherId}}</strong>
+<p>{{tr "Only listed sessions that remain open and independent will be pinned until you unpin them. Current tasks will continue."}}</p>
+<ul>{{range .sessionIds}}<li>{{.}}</li>{{end}}</ul>
+<form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="pin"><button class="primary">{{tr "Pin listed sessions"}}</button></form>
+<form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="decline"><button>{{tr "Decline request"}}</button></form>
+</article>
+{{end}}
 {{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{.host}} · {{if eq .status "failed"}}{{tr "Launch failed"}}{{else}}{{tr "Waiting for connection"}}{{end}} · {{.operationId}}
 {{if and (eq .detail "uncertain") .sessionId}}<p>{{tr "Check the first request in thread"}} {{.sessionId}}{{tr ". No second launch was attempted."}}</p>
 <form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><input type="hidden" name="reference" value="{{.sessionId}}"><select name="outcome" required><option value="">{{tr "Verification result"}}</option><option value="started">{{tr "First request started"}}</option><option value="abandon">{{tr "Release reservation without restarting"}}</option></select><button>{{tr "Confirm"}}</button></form>

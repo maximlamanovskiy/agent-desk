@@ -13,7 +13,7 @@ import (
 
 func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 	switch c.Op {
-	case "promoteDispatcher", "ownership":
+	case "promoteDispatcher", "ownership", "independent", "requestPins", "decidePins":
 		return d.role(ctx, tx, c)
 	case "status":
 		return contract.Result{"version": "1", "available": true}, nil
@@ -140,7 +140,14 @@ func (d *Desk) role(ctx context.Context, tx *sql.Tx, c contract.Command) (contra
 	if c.Op == "ownership" {
 		return ownership(ctx, tx, c)
 	}
-	return d.promote(ctx, tx, c)
+	if c.Op == "promoteDispatcher" {
+		return d.promote(ctx, tx, c)
+	}
+	open, err := sessions.OpenGenerations(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return assignments.BulkPins(ctx, tx, c, open)
 }
 
 func cancelLaunch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {

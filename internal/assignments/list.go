@@ -102,5 +102,8 @@ func roles(ctx context.Context, tx *sql.Tx, actor string, result contract.Result
 		}
 	}
 	result["dispatchers"], result["pins"] = ids, pins
+	if actor == "user" {
+		return pendingPins(ctx, tx, result)
+	}
 	return rows.Err()
 }

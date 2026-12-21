@@ -15,8 +15,17 @@ const Schema = `
 CREATE TABLE IF NOT EXISTS dispatchers(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS assignment_pins(worker TEXT PRIMARY KEY, dispatcher TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assignment_grants(worker TEXT, dispatcher TEXT, id TEXT, PRIMARY KEY(worker,dispatcher,id));
+CREATE TABLE IF NOT EXISTS pin_requests(
+ ref TEXT NOT NULL,dispatcher TEXT NOT NULL,generation INTEGER NOT NULL,worker TEXT NOT NULL,
+ worker_generation INTEGER NOT NULL,expires INTEGER NOT NULL, PRIMARY KEY(worker,dispatcher));
+CREATE TRIGGER IF NOT EXISTS invalidate_pin_request AFTER INSERT ON assignment_pins BEGIN
+ UPDATE pin_requests SET worker_generation=-1 WHERE worker=NEW.worker;
+END;
 CREATE TABLE IF NOT EXISTS assignment_tasks(id TEXT PRIMARY KEY, dispatcher TEXT NOT NULL, quota INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS assignment_reports(id TEXT, revision INTEGER, snapshot TEXT NOT NULL, PRIMARY KEY(id,revision));
+CREATE TRIGGER IF NOT EXISTS invalidate_assigned_request AFTER INSERT ON assignment_reports BEGIN
+ UPDATE pin_requests SET worker_generation=-1 WHERE worker IN (NEW.snapshot->>'Worker',NEW.snapshot->>'Successor');
+END;
 CREATE VIEW IF NOT EXISTS assignment_latest AS
  SELECT r.id,r.revision,r.snapshot,
  snapshot->>'Dispatcher' dispatcher, snapshot->>'Worker' worker,

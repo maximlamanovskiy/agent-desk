@@ -82,7 +82,7 @@ func (d *Desk) refresh(c contract.Command) {
 }
 func isQuery(op string) bool {
 	switch op {
-	case "ownership", "receipts", "storage", "questions", "assignments", "sessions", "pending", "deliveries", "operation", "check_answers", "status":
+	case "independent", "ownership", "receipts", "storage", "questions", "assignments", "sessions", "pending", "deliveries", "operation", "check_answers", "status":
 		return true
 	}
 	return false

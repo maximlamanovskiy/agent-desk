@@ -15,6 +15,9 @@ const thread = "12345678-1234-1234-1234-123456789abc"
 func TestThreadBoundary(t *testing.T) {
 	t.Parallel()
 	for _, params := range []string{
+		`{"name":"request_independent_pins","_meta":{"threadId":"` + thread + `"},"arguments":{"snapshot":"s","batchId":"b","dispatcherId":"other"}}`,
+		`{"name":"request_independent_pins","_meta":{"threadId":"` + thread + `"},"arguments":{"snapshot":"s","batchId":"b","actor":"user"}}`,
+		`{"name":"decidePins","_meta":{"threadId":"` + thread + `"},"arguments":{"reference":"r","decision":"pin"}}`,
 		`{"name":"pending","arguments":{"threadId":"` + thread + `"}}`,
 		`{"name":"pending","_meta":{"threadId":"user"}}`,
 		`{"name":"acknowledge","_meta":{"threadId":"` + thread + `"},"arguments":{"messageId":"m","actor":"user"}}`,
