@@ -13,7 +13,7 @@ var allowed = map[string]string{
 	"decidePins":      "reference decision",
 	"reconcileLaunch": "operationId outcome reference",
 	"draft":           "questionId expectedRevision draftRevision text",
-	"answer":          "questionId expectedRevision draftRevision text correction",
+	"answer":          "questionId expectedRevision draftRevision text correction chatCandidate",
 	"archive":         "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
 	"grant": "dispatcherId workerId mode assignmentId", "pin": "dispatcherId workerId", "detach": "dispatcherId workerId",
 	"amend": "assignmentId expectedRevision task criterion constraints note", "cancel": "assignmentId expectedRevision note", "transfer": "assignmentId expectedRevision workerId",
@@ -92,18 +92,19 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
-		"target_required":    {422, "Open the panel in the target window and try launching again."},
-		"host_unavailable":   {422, "Environment unavailable. Check the service settings."},
-		"cwd_denied":         {422, "Cannot launch in this directory. Choose a directory under the allowed root."},
-		"launch_disabled":    {422, "Session launches are disabled. Check the service configuration."},
-		"invalid_request":    {400, "Check the request fields and size."},
-		"forbidden":          {403, "Action unavailable. Check the owner and panel address."},
-		"unauthenticated":    {401, "Reopen the panel through Agent Desk."},
-		"not_found":          {404, "Record not found."},
-		"stale_revision":     {409, "Data changed. Compare versions before submitting."},
-		"duplicate_key":      {409, "This request already ran with different data."},
-		"invalid_transition": {422, "Action unavailable in the current state."},
-		"unavailable":        {503, "Service unavailable. Try again later."},
+		"target_required":       {422, "Open the panel in the target window and try launching again."},
+		"host_unavailable":      {422, "Environment unavailable. Check the service settings."},
+		"cwd_denied":            {422, "Cannot launch in this directory. Choose a directory under the allowed root."},
+		"launch_disabled":       {422, "Session launches are disabled. Check the service configuration."},
+		"invalid_request":       {400, "Check the request fields and size."},
+		"forbidden":             {403, "Action unavailable. Check the owner and panel address."},
+		"unauthenticated":       {401, "Reopen the panel through Agent Desk."},
+		"not_found":             {404, "Record not found."},
+		"confirmation_required": {422, "The original does not match or has expired. Check the chat and refresh the card."},
+		"stale_revision":        {409, "Data changed. Compare versions before submitting."},
+		"duplicate_key":         {409, "This request already ran with different data."},
+		"invalid_transition":    {422, "Action unavailable in the current state."},
+		"unavailable":           {503, "Service unavailable. Try again later."},
 	}
 	code := err.Error()
 	reason, ok := reasons[code]

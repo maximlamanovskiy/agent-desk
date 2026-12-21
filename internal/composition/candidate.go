@@ -4,16 +4,17 @@ import (
 	"agent-desk/internal/contract"
 	"agent-desk/internal/questions"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
-
 	"strings"
 	"sync"
 	"time"
 )
 
 type candidate struct {
+	id       string
 	hash     [32]byte
 	expires  time.Time
 	revision string
@@ -25,7 +26,7 @@ type inputs struct {
 
 func (i *inputs) remember(c contract.Command) {
 	prompt, turn := c.Fields["prompt"], c.Fields["turnId"]
-	if prompt == "" || turn == "" || contract.Sensitive(prompt) || strings.HasPrefix(strings.TrimSpace(prompt), "AGENT_DESK_NOTICE") {
+	if c.Fields["event"] != "UserPromptSubmit" || len(prompt) > 65536 || strings.TrimSpace(prompt) == "" || turn == "" || contract.Sensitive(prompt) || strings.HasPrefix(strings.TrimSpace(prompt), "AGENT_DESK_NOTICE") {
 		return
 	}
 	i.Lock()
@@ -36,7 +37,7 @@ func (i *inputs) remember(c contract.Command) {
 	}
 	expire(i.turns)
 	expire(i.links)
-	i.turns[c.Actor+"/"+turn] = candidate{hash: sha256.Sum256([]byte(prompt)), expires: time.Now().Add(5 * time.Minute)}
+	i.turns[c.Actor+"/"+turn] = candidate{id: rand.Text(), hash: sha256.Sum256([]byte(prompt)), expires: time.Now().Add(5 * time.Minute)}
 }
 func expire(cache map[string]candidate) {
 	for key, item := range cache {
@@ -75,15 +76,28 @@ func (i *inputs) mark(c contract.Command, r contract.Result) {
 	rows, _ := r["questions"].([]map[string]any)
 	for _, row := range rows {
 		v := i.links[fmt.Sprint(row["questionId"])]
-		row["chatCandidate"] = time.Now().Before(v.expires) && fmt.Sprint(row["revision"]) == v.revision
+		if time.Now().Before(v.expires) && fmt.Sprint(row["revision"]) == v.revision {
+			row["chatCandidate"] = v.id
+			row["chatText"] = v.preview(row)
+		}
 	}
 }
-func (i *inputs) confirmed(c contract.Command) bool {
-	if c.Op != "answer" || c.Actor != "user" {
-		return false
+func (v candidate) preview(row map[string]any) string {
+	options, _ := row["options"].([]string)
+	draft, _ := row["draft"].(string)
+	for _, text := range append([]string{draft}, options...) {
+		if sha256.Sum256([]byte(text)) == v.hash && !contract.Sensitive(text) {
+			return text
+		}
 	}
+	return ""
+}
+
+func (i *inputs) confirmed(c contract.Command) bool {
 	i.Lock()
 	defer i.Unlock()
 	v := i.links[c.Fields["questionId"]]
-	return time.Now().Before(v.expires) && v.revision == c.Fields["expectedRevision"] && v.hash == sha256.Sum256([]byte(c.Fields["text"]))
+	return c.Actor == "user" && c.Op == "answer" && v.id == c.Fields["chatCandidate"] &&
+		time.Now().Before(v.expires) && v.revision == c.Fields["expectedRevision"] &&
+		v.hash == sha256.Sum256([]byte(c.Fields["text"]))
 }

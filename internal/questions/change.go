@@ -110,6 +110,7 @@ func (op operation) message(ctx context.Context, q card) (contract.Result, error
 		q.draftRevision++
 	}
 	_, err = op.tx.ExecContext(ctx, `UPDATE q_questions SET revision=revision+1, status='open',waiting='agent', conflict=?,draft=?,draft_revision=? WHERE id=?`, conflict, q.draft, q.draftRevision, q.id)
+	result["draftRevision"] = q.draftRevision
 	result["conflict"] = conflict
 	if q.owner != "" {
 		result["notifyThread"] = q.owner

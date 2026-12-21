@@ -10,7 +10,7 @@ import (
 func data(_ context.Context, c contract.Command) (contract.Result, error) {
 	session := map[string]any{"name": "worker", "sessionId": "a", "state": "connected", "role": "independent"}
 	a := map[string]any{"assignmentId": "t", "stage": "working", "due": "2026-01-01T10:00:00Z", "created": "2026-01-01T10:00:00Z", "history": []map[string]any{}}
-	q := map[string]any{"chatCandidate": true, "title": "<script>", "owner": "a", "status": "open", "waiting": "user", "questionId": "q", "topicId": "t", "revision": 2, "draftRevision": 1234567890123456789, "draft": "my draft", "impact": "decision", "options": []string{"A", "B"}, "recommended": "A"}
+	q := map[string]any{"chatCandidate": "linked", "chatText": "A", "title": "<script>", "owner": "a", "status": "open", "waiting": "user", "questionId": "q", "topicId": "t", "revision": 2, "draftRevision": 1234567890123456789, "draft": "my draft", "impact": "decision", "options": []string{"A", "B"}, "recommended": "A"}
 	return contract.Result{"sessions": []map[string]any{session}, "assignments": []map[string]any{a}, "questions": []map[string]any{q}, "dbBytes": 15, "count": 3, "bytes": 5}, nil
 }
 func TestViews(t *testing.T) {
@@ -106,5 +106,25 @@ func TestSessionLaunchOptions(t *testing.T) {
 				t.Fatal(w.Code, html)
 			}
 		})
+	}
+}
+
+func TestQuestionActionsWithoutDraft(t *testing.T) {
+	t.Parallel()
+	b := loginBrowser(t, New(func(ctx context.Context, c contract.Command) (contract.Result, error) {
+		page, err := data(ctx, c)
+		row := page["questions"].([]map[string]any)[0]
+		row["draft"] = ""
+		row["chatText"] = ""
+		return page, err
+	}))
+	html := b.send("/v1/view/questions", nil).Body.String()
+	_, compose, _ := strings.Cut(html, `<form hx-post="/v1/actions/answer" class="compose">`)
+	compose, _, _ = strings.Cut(compose, "</form>")
+	if !strings.Contains(compose, `<textarea id="draft-q"`) || !strings.Contains(compose, ">Send</button>") || !strings.Contains(html, `hx-include="#draft-q"`) {
+		t.Fatal("missing send or save action for current input")
+	}
+	if !strings.Contains(html, `name="chatCandidate" value="linked"`) || !strings.Contains(html, "Paste the original") {
+		t.Fatal("missing separate confirmation field")
 	}
 }

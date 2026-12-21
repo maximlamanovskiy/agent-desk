@@ -21,6 +21,22 @@ func TestDraftIsolation(t *testing.T) {
 	}
 }
 
+func TestSendEditedAnswer(t *testing.T) {
+	t.Parallel()
+	d := desk{t, open(t, Schema)}
+	id := d.publish()
+	f := fields{"questionId": id, "text": "today", "expectedRevision": "1", "draftRevision": "0"}
+	d.run("user", "draft", f)
+	f["text"] = "tomorrow"
+	d.reject(contract.Command{Actor: "user", Op: "answer", Fields: f}, "stale_revision")
+	f["draftRevision"] = "1"
+	d.run("user", "answer", f)
+	row := d.first("user")
+	if row["draft"] != "today" || row["messages"].([]map[string]any)[0]["text"] != "tomorrow" {
+		t.Fatal("edited answer or draft lost")
+	}
+}
+
 func TestDecisionHistory(t *testing.T) {
 	t.Parallel()
 	d := desk{t, open(t, Schema)}

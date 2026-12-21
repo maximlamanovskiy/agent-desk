@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"strings"
 )
 
@@ -122,8 +123,12 @@ func (d *Desk) execute(ctx context.Context, tx *sql.Tx, c contract.Command) (con
 	if e != sql.ErrNoRows {
 		return result, e
 	}
+	c.Fields = maps.Clone(c.Fields)
 	delete(c.Fields, "confirmedChat")
-	if d.inputs.confirmed(c) {
+	if _, confirm := c.Fields["chatCandidate"]; confirm {
+		if !d.inputs.confirmed(c) {
+			return nil, contract.Fail("confirmation_required")
+		}
 		c.Fields["confirmedChat"] = "true"
 	}
 	result, e = d.dispatch(ctx, tx, c)

@@ -17,21 +17,34 @@
 </form>
 {{end}}
 {{if and .owner (not .archived)}}
-{{if .chatCandidate}}<div class="entry"><p>{{tr "To confirm a chat answer, enter it exactly as written and submit it."}}</p><button type="button" data-confirm-chat>{{tr "Confirm chat answer"}}</button></div>{{end}}
+{{if .chatCandidate}}
+<form hx-post="/v1/actions/answer" class="entry chat">
+<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
+<input type="hidden" name="chatCandidate" value="{{.chatCandidate}}">
+{{if .chatText}}
+<p>{{tr "Check the chat answer before confirming."}}</p>
+<div class="copy">{{.chatText}}</div>
+<input type="hidden" name="text" value="{{.chatText}}">
+{{else}}
+<label>{{tr "Paste the original non-sensitive answer from chat. Agent Desk checks it before sending."}}
+<textarea name="text" required autocomplete="off" rows="2"></textarea></label>
+{{end}}
+<button class="primary">{{tr "Confirm chat answer"}}</button>
+{{if .chatText}}<button type="button" data-edit-chat>{{tr "Edit as a panel answer"}}</button>{{end}}
+</form>
+{{end}}
 <details id="write-{{.questionId}}" {{if or .draft (eq .status "open")}}open{{end}}><summary>{{if and (eq .status "resolved") .decisions}}{{tr "Change decision"}}{{else}}{{tr "Reply"}}{{end}}</summary>
 {{$q:=.}}
 <div class="opts">{{range .options}}<button type="button" data-option="{{.}}">{{.}}{{if eq . $q.recommended}} {{tr "· recommended"}}{{end}}</button>{{end}}</div>
-<form hx-post="/v1/actions/draft" class="compose">
+<form hx-post="/v1/actions/answer" class="compose">
 <input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
 <textarea id="draft-{{.questionId}}" aria-label="{{tr "Answer"}}" name="text" rows="3" placeholder="{{tr "Write an answer or edit an option"}}">{{.draft}}</textarea>
-<button>{{tr "Save draft"}}</button></form>
-{{if .draft}}
-<form hx-post="/v1/actions/answer" class="answer">
-<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
-<textarea hidden name="text">{{.draft}}</textarea>
 {{if .messages}}<label><input type="checkbox" name="correction" value="true"> {{tr "I am changing my previous answer"}}</label>{{end}}
 <button class="primary">{{tr "Send"}}</button></form>
-{{end}}</details>
+<form hx-post="/v1/actions/draft" class="draft" hx-include="#draft-{{.questionId}}">
+<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
+<button>{{tr "Save draft"}}</button></form>
+</details>
 {{else if .draft}}<p>{{tr "Draft"}}</p><div class="copy">{{.draft}}</div>{{end}}
 </article>
 {{else}}

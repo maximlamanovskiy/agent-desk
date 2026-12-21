@@ -50,7 +50,7 @@
 {{define "sessionLink"}}<a href="?section=sessions&sessionId={{.sessionId}}" data-id="{{.sessionId}}"><strong>{{or .name .sessionId}}</strong><small>{{label .state}}{{with .questionCount}} {{tr "· Questions"}} {{.}}{{end}}</small></a>{{end}}
 
 {{define "result"}}
-<div class="result" data-op="{{.op}}">
+<div class="result" data-op="{{.op}}" {{if or (eq .op "answer") (eq .op "draft")}}data-revision="{{.revision}}" data-draft-revision="{{.draftRevision}}"{{end}}>
 {{if eq .op "previewCleanup"}}
 <h2>{{tr "Delete technical events"}}</h2><p>{{tr "Events older than"}} {{.days}} {{tr "days. Records"}} {{.count}}{{tr ", size"}} {{.bytes}} {{tr "B."}}</p>
 <p>{{tr "Open questions, drafts, active assignments and unconfirmed messages will be kept."}}</p>

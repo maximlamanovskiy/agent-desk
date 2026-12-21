@@ -56,7 +56,7 @@ function highlight(){
  }
 }
 async function load(){
- if(writes||dirty.size){network.textContent=tr("Changes pending. Save your edits or refresh.","Есть изменения. Сохраните ввод или обновите экран.");return}
+ if(writes||dirty.size){network.textContent=tr("Updates paused while you edit or send.","На время ввода и отправки обновления приостановлены.");return}
  const seq=++sequence
  try{
  const response=await fetch(path())
@@ -117,13 +117,9 @@ async function start(){
 document.addEventListener("input",e=>{
  const form=e.target.form
  if(!form)return
- if(form.matches(".compose")){const answer=form.parentElement.querySelector(".answer");if(answer)dirty.delete(answer)}
  dirty.add(form)
  delete form.dataset.request
- if(form.matches(".compose")){
- const answer=form.parentElement.querySelector(".answer button")
- if(answer)answer.disabled=true
- }
+ if(form.matches(".compose"))delete form.closest("article").querySelector(".draft").dataset.request
  if(e.target.name==="mode")form.elements.assignmentId.disabled=e.target.value==="pinned"
 })
 document.addEventListener("click",e=>{
@@ -138,15 +134,14 @@ document.addEventListener("click",e=>{
  }
  const btn=e.target.closest("button")
  if(!btn)return
- if(btn.hasAttribute("data-confirm-chat")){
- const compose=btn.closest("article").querySelector("details")
- compose.open=true
- compose.querySelector("textarea").focus()
- }
  if(btn.hasAttribute("data-dismiss"))feedback.replaceChildren()
- if(btn.dataset.option){
- const t=btn.closest("details").querySelector("textarea")
- t.value=btn.dataset.option
+ if(btn.dataset.option||btn.hasAttribute("data-edit-chat")){
+ const details=btn.closest("article").querySelector("details")
+ const t=details.querySelector(".compose textarea")
+ const value=btn.dataset.option??btn.form.elements.text.value
+ if(t.value&&t.value!==value&&!confirm(tr("Replace the text in the answer field?","Заменить текст в поле ответа?")))return
+ details.open=true
+ t.value=value
  t.dispatchEvent(new Event("input",{bubbles:true}))
  t.focus()
  }
@@ -162,7 +157,7 @@ async function compare(form){
  if(!response.ok)return
  const doc=new DOMParser().parseFromString(await response.text(),"text/html")
  const wrap=doc.querySelector(".wrap")
- const text=doc.querySelector("textarea")
+ const text=doc.querySelector(".compose textarea")
  for(const element of wrap.querySelectorAll("form,button,a"))element.remove()
  for(const d of wrap.querySelectorAll("[id]"))d.removeAttribute("id")
 
@@ -182,12 +177,14 @@ document.addEventListener("htmx:beforeRequest",e=>{
  const form=e.detail.elt
  if(writes){e.preventDefault();return}
  writes++
- form.querySelectorAll("input,textarea,button,select").forEach(el=>{if(!el.disabled){el.dataset.busy="1";el.disabled=true}})
+ const scope=form.closest("[data-question]")||form
+ scope.querySelectorAll("input,textarea,button,select").forEach(el=>{if(!el.disabled){el.dataset.busy="1";el.disabled=true}})
 })
 document.addEventListener("htmx:afterRequest",e=>{
  const {elt,xhr}=e.detail
  writes=Math.max(0,writes-1)
- elt.querySelectorAll("[data-busy]").forEach(el=>{el.disabled=false;delete el.dataset.busy})
+ const scope=elt.closest("[data-question]")||elt
+ scope.querySelectorAll("[data-busy]").forEach(el=>{el.disabled=false;delete el.dataset.busy})
  if(!xhr.status||xhr.status>=500){warn(tr("Outcome unknown. Retry with the same request.","Результат неизвестен. Повторите тот же запрос без изменений."));return}
  delete elt.dataset.request
  if(xhr.status>=400){
@@ -197,8 +194,9 @@ document.addEventListener("htmx:afterRequest",e=>{
  }
  feedback.removeAttribute("role")
  dirty.delete(elt)
+ if(elt.matches(".draft"))dirty.delete(scope.querySelector(".compose"))
  if(xhr.status===202)statusCheck()
- else if(elt.matches(".compose")&&dirty.size)replaceDraft(elt)
+ else if(elt.matches(".compose,.draft,.chat")&&dirty.size)refreshQuestion(scope,xhr).catch(()=>warn(tr("Could not refresh the question. Your edits are still here.","Не удалось обновить вопрос. Ваш ввод сохранён в окне.")))
  else if(!elt.getAttribute("hx-post")?.endsWith("previewCleanup"))load()
 })
 async function statusCheck(attempt=0){
@@ -215,15 +213,27 @@ async function statusCheck(attempt=0){
 }
 start()
 
-async function replaceDraft(form){
- const card=form.closest("[data-question]")
+async function refreshQuestion(card,xhr){
+ const result=new DOMParser().parseFromString(xhr.responseText,"text/html").querySelector(".result")
  const res=await fetch("/v1/view/questions?questionId="+encodeURIComponent(card.dataset.question))
- if(!res.ok||dirty.has(form))return
- const html=await res.text()
- if(dirty.has(form)||!card.isConnected)return
- const doc=new DOMParser().parseFromString(html,"text/html")
+ if(!res.ok)throw new Error()
+ const doc=new DOMParser().parseFromString(await res.text(),"text/html")
  const fresh=doc.querySelector("[data-question]")
- if(!fresh)return
+ if(!fresh||!card.isConnected)return
+ const fields=fresh.querySelector(".compose")?.elements
+ if(fields?.expectedRevision.value!==result.dataset.revision||fields.draftRevision.value!==result.dataset.draftRevision)return
+ const edits=[...dirty].filter(form=>card.contains(form))
+ for(const form of edits){
+ const next=fresh.querySelector(form.matches(".chat")?".chat":".compose")
+ if(!next||next.elements.text.type==="hidden"||next.elements.chatCandidate?.value!==form.elements.chatCandidate?.value)return
+ next.elements.text.value=form.elements.text.value
+ if(form.elements.correction)next.elements.correction.checked=form.elements.correction.checked
+ }
+ for(const form of edits){
+ dirty.delete(form)
+ dirty.add(fresh.querySelector(form.matches(".chat")?".chat":".compose"))
+ }
+ fresh.querySelector("details").open=card.querySelector("details").open
  card.replaceWith(fresh)
  htmx.process(fresh)
 }

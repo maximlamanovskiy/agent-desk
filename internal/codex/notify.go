@@ -21,7 +21,9 @@ func (Adapter) Notify(ctx context.Context, target, id string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	args := []string{"queue", "--thread", target, "--message", "AGENT_DESK_NOTICE " + id + " · Read pending via MCP and acknowledge only this message.", "--resume"}
+	message := "AGENT_DESK_NOTICE " + id + " · Read pending via MCP. Follow $agent-desk:dispatcher for assignments or $agent-desk:agent-questions for answers. " +
+		"Check current state and take the next authorized step now, even on redelivery. Skip completed steps. Acknowledge only this ID after processing. Continue without a receipt reply."
+	args := []string{"queue", "--thread", target, "--message", message, "--resume"}
 	if remote != "" {
 		args = append(args, "--remote", remote)
 	}
