@@ -31,6 +31,8 @@ type hookEvent struct {
 	CWD    string `json:"cwd"`
 }
 
+const guidance = "Use $agent-desk:agent-questions for ordinary non-sensitive user decisions. Keep secrets and permission prompts out of Agent Desk. For Agent Desk dispatcher or worker tasks, use $agent-desk:dispatcher. Check pending at startup and on AGENT_DESK_NOTICE. Only delegate with authorization. Omit requestId for automatic generation."
+
 func HookWithLocation(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error), location host.Location) error {
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, maxInput+1))
 	if err != nil {
@@ -42,8 +44,13 @@ func HookWithLocation(ctx context.Context, call func(context.Context, contract.C
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	_, err = call(ctx, cmd)
-	return err
+	if _, err = call(ctx, cmd); err != nil {
+		return err
+	}
+	if cmd.Fields["event"] == "SessionStart" {
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": "SessionStart", "additionalContext": guidance}})
+	}
+	return nil
 }
 
 func observe(raw []byte, location host.Location) (contract.Command, error) {

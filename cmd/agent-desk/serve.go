@@ -1,6 +1,7 @@
 package main
 
 import (
+	"agent-desk/internal/codex"
 	"agent-desk/internal/composition"
 	"agent-desk/internal/messaging"
 	"agent-desk/internal/sessions"
@@ -107,6 +108,7 @@ func (h handler) jobs(ctx context.Context, db *sql.DB) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	next := time.Now()
+	nextProbe := next
 	for {
 		select {
 		case <-ctx.Done():
@@ -117,6 +119,10 @@ func (h handler) jobs(ctx context.Context, db *sql.DB) {
 					fmt.Fprintln(os.Stderr, "maintenance failed")
 				}
 				next = now.Add(24 * time.Hour)
+			}
+			if now.After(nextProbe) {
+				h.checkConnections(ctx, db)
+				nextProbe = now.Add(30 * time.Second)
 			}
 			h.launch(ctx, db)
 			h.deliver(ctx, db)
@@ -143,6 +149,16 @@ func (h handler) launch(ctx context.Context, db *sql.DB) {
 	}
 	if changed, e := h.desk.Reconcile(ctx, db); e != nil {
 		fmt.Fprintln(os.Stderr, "launch reconciliation failed")
+	} else if changed {
+		h.ui.Refresh()
+	}
+}
+
+func (h handler) checkConnections(ctx context.Context, db *sql.DB) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if changed, err := sessions.Disconnect(ctx, db, codex.Adapter{}); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot check session processes")
 	} else if changed {
 		h.ui.Refresh()
 	}

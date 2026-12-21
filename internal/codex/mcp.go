@@ -63,7 +63,7 @@ func dispatch(ctx context.Context, call caller, r request) map[string]any {
 	reply := map[string]any{"jsonrpc": "2.0", "id": r.ID}
 	switch r.Method {
 	case "initialize":
-		reply["result"] = map[string]any{"protocolVersion": protocol(r.Params.Protocol), "capabilities": map[string]any{"tools": struct{}{}}, "serverInfo": map[string]string{"name": "agent-desk", "version": "0.1.0"}}
+		reply["result"] = map[string]any{"protocolVersion": protocol(r.Params.Protocol), "capabilities": map[string]any{"tools": struct{}{}}, "serverInfo": map[string]string{"name": "agent-desk", "version": "0.1.1"}}
 	case "ping":
 		reply["result"] = struct{}{}
 	case "tools/list":
@@ -99,7 +99,7 @@ func invoke(ctx context.Context, call caller, p parameters) map[string]any {
 		}
 		cmd, err := t.command(p.Meta.Thread, p.Args)
 		if err != nil {
-			return failure("invalid_request")
+			return invalidArguments(p.Args)
 		}
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -137,4 +137,13 @@ func explain(ctx context.Context, call caller, c contract.Command, err error) ma
 		}
 	}
 	return failure(err.Error())
+}
+
+func invalidArguments(args map[string]json.RawMessage) map[string]any {
+	if raw, ok := args["requestId"]; ok {
+		if _, valid := field("requestId", raw); !valid {
+			return output(contract.Result{"code": "invalid_request", "message": "Omit requestId to generate it automatically or supply a UUID."}, true)
+		}
+	}
+	return failure("invalid_request")
 }

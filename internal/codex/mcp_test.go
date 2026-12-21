@@ -64,3 +64,12 @@ func TestNoticeCannotSupplyAnswer(t *testing.T) {
 		t.Fatalf("notice %v %v", cmd, err)
 	}
 }
+
+func TestInvalidRequestID(t *testing.T) {
+	t.Parallel()
+	const line = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_assignment","_meta":{"threadId":"` + thread + `"},"arguments":{"assignmentId":"a","taskId":"t","task":"check","criterion":"done","constraints":"local","requestId":"task-1"}}}`
+	var out strings.Builder
+	if err := serve(t.Context(), nil, strings.NewReader(line), &out); err != nil || !strings.Contains(out.String(), "Omit requestId") {
+		t.Fatalf("%v %s", err, out.String())
+	}
+}

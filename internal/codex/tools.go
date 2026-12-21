@@ -56,7 +56,7 @@ func schema(name string) map[string]any {
 	case "options":
 		return map[string]any{"type": "array", "items": map[string]string{"type": "string"}, "minItems": 2, "maxItems": 8, "uniqueItems": true}
 	case "requestId":
-		return map[string]any{"type": "string", "format": "uuid"}
+		return map[string]any{"type": "string", "format": "uuid", "description": "Omit to generate a stable UUID automatically. Retry with identical arguments."}
 	}
 	return map[string]any{"type": "string"}
 }
