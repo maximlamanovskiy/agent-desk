@@ -46,11 +46,13 @@ This specification draws on the Agent Desk discussion of 18 December. Sections 1
 
 <a id="c2-2"></a>
 
-**2.2.** A dispatcher can link an existing independent session only at the user’s explicit request. Otherwise, the session remains independent. A one-time request applies only to the specified assignment.
+**2.2.** By default, the dispatcher starts a separate worker in the target directory. To assign or transfer work to any existing session, the user must explicitly request it and grant permission in the panel for that dispatcher, worker and assignment ID. The first successful assignment or transfer consumes the grant. Agents cannot issue grants.
+
+If work is interrupted, the dispatcher first requests a resume in the same session. If the worker cannot resume, the user can confirm that it stopped and launch a fresh replacement. The replacement keeps the assignment ID, current terms, history and quota slot. The previous worker loses authority when the replacement is reserved. A new report invalidates a pending replacement request.
 
 <a id="c2-3"></a>
 
-**2.3.** After acceptance or cancellation of a one-time assignment, a previously independent session becomes independent again. If the user pins the session to a dispatcher, the link persists between assignments until the user unpins it. Unpinning leaves the current assignment in progress. Losing the terminal connection preserves the pin.
+**2.3.** After acceptance or cancellation of a one-time assignment, a previously independent session becomes independent again. Single and bulk pins permit monitoring only. If the user pins the session to a dispatcher, the link persists between assignments until the user unpins it. Unpinning leaves the current assignment in progress. Losing the terminal connection preserves the pin.
 
 <a id="c2-4"></a>
 

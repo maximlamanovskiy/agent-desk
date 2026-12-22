@@ -174,7 +174,6 @@ document.addEventListener("input",e=>{
  else dirty.delete(form)
  delete form.dataset.request
  if(form.matches(".compose"))delete form.closest("article").querySelector(".draft").dataset.request
- if(e.target.name==="mode")form.elements.assignmentId.disabled=e.target.value==="pinned"
 })
 document.addEventListener("click",async e=>{
  const a=e.target.closest("a")

@@ -6,6 +6,15 @@ import (
 	"database/sql"
 )
 
+func newLaunchThread(ctx context.Context, tx *sql.Tx, c contract.Command) (bool, error) {
+	if c.Fields["launchId"] == "" {
+		return false, nil
+	}
+	var fresh bool
+	err := tx.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM desk_connections WHERE thread=?)", c.Actor).Scan(&fresh)
+	return fresh, err
+}
+
 func rememberProof(ctx context.Context, tx *sql.Tx, c contract.Command) error {
 	_, e := tx.ExecContext(ctx, `INSERT OR IGNORE INTO launch_evidence(operation,thread,host_ref,surface)
  SELECT l.id,c.thread,c.host_ref,c.surface FROM desk_launches l JOIN desk_connections c

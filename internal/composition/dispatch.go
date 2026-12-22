@@ -18,7 +18,7 @@ func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (co
 	case "status":
 		return contract.Result{"version": "1", "available": true}, nil
 
-	case "assignments", "grant", "pin", "detach", "assign", "report", "transfer", "amend", "cancel", "review":
+	case "assignments", "grant", "pin", "detach", "assign", "resume", "replace", "report", "transfer", "amend", "cancel", "review":
 		return d.assignment(ctx, tx, c)
 	case "receipts", "pending", "deliveries", "acknowledge", "retry":
 		return messaging.Apply(ctx, tx, c)
@@ -43,17 +43,26 @@ func (d *Desk) assignment(ctx context.Context, tx *sql.Tx, c contract.Command) (
 	if c.Op == "cancel" && r["workerId"] == "" {
 		return cancelLaunch(ctx, tx, c, r)
 	}
-	if c.Op != "assign" || r["stage"] != "reserved" {
+	if r["stage"] != "reserved" {
 		return r, e
 	}
 	return d.launch(ctx, tx, c, r)
 }
 func (d *Desk) launch(ctx context.Context, tx *sql.Tx, c contract.Command, r contract.Result) (contract.Result, error) {
-	op, e := d.Runtime.Reserve(ctx, tx, c)
+	var op contract.Result
+	var e error
+	if c.Op == "replace" {
+		op, e = d.Runtime.Replace(ctx, tx, contract.Command{Op: "assign", Actor: r["dispatcherId"].(string), Fields: c.Fields})
+	} else {
+		op, e = d.Runtime.Reserve(ctx, tx, c)
+	}
 	if e != nil {
 		return nil, e
 	}
 	r["operationId"] = op["operationId"]
+	if c.Op == "replace" {
+		r["status"] = op["status"]
+	}
 	return r, nil
 }
 func (d *Desk) session(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {

@@ -116,6 +116,7 @@ func TestDetachPreservesActiveWorkerUntilAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	run(t, tx, command("user", "pin", "dispatcherId", "d", "workerId", "w"))
+	run(t, tx, command("user", "grant", "dispatcherId", "d", "workerId", "w", "mode", "once"))
 	run(t, tx, create("a", "w", ""))
 	run(t, tx, command("user", "detach", "dispatcherId", "d", "workerId", "w"))
 	if d, err := Owner(ctx, tx, "w"); err != nil || d != "d" {

@@ -11,6 +11,7 @@
 <article class="card">
 <strong>{{tr "Pin sessions to dispatcher"}} {{index $.names .dispatcherId}}</strong>
 <p>{{tr "Only listed sessions that remain open and independent will be pinned until you unpin them. Current tasks will continue."}}</p>
+<p>{{tr "Pinning lets the dispatcher monitor sessions. Each assignment or transfer requires separate permission."}}</p>
 <ul>{{range .sessionIds}}<li>{{index $.names .}}</li>{{end}}</ul>
 <form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="pin"><button class="primary">{{tr "Pin listed sessions"}}</button></form>
 <form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="decline"><button>{{tr "Decline request"}}</button></form>
@@ -51,12 +52,20 @@
 {{end}}
 {{if and (ne .role "dispatcher") (or $.dispatchers $.pins)}}
 <details id="bind-{{$sid}}"><summary>{{tr "Dispatcher connection"}}</summary>
-{{if $.dispatchers}}<form hx-post="/v1/actions/grant">
+<p>{{tr "Pinning lets the dispatcher monitor sessions. Each assignment or transfer requires separate permission."}}</p>
+{{if $.dispatchers}}
+{{$owner:=.owner}}
+<form hx-post="/v1/actions/grant">
 <input type="hidden" name="workerId" value="{{$sid}}">
-<label>{{tr "Dispatcher"}}<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{index $.names .}}</option>{{end}}</select></label>
-<label>{{tr "Duration"}}<select name="mode"><option value="once">{{tr "One assignment"}}</option><option value="pinned">{{tr "Pin until detached"}}</option></select></label>
+<label>{{tr "Dispatcher"}}<select name="dispatcherId" required><option value=""></option>{{range $.dispatchers}}{{if or (not $owner) (eq . $owner)}}<option value="{{.}}">{{index $.names .}} · {{.}}</option>{{end}}{{end}}</select></label>
+<input type="hidden" name="mode" value="once">
 <label>{{tr "Assignment ID"}}<input type="text" name="assignmentId" required></label>
-<button>{{tr "Connect"}}</button></form>{{end}}
+<button>{{tr "Allow once"}}</button></form>
+{{$pinned:=false}}{{range $.pins}}{{if eq .workerId $sid}}{{$pinned = true}}{{end}}{{end}}
+{{if not $pinned}}<form hx-post="/v1/actions/pin">
+<input type="hidden" name="workerId" value="{{$sid}}">
+<label>{{tr "Dispatcher"}}<select name="dispatcherId" required><option value=""></option>{{range $.dispatchers}}{{if or (not $owner) (eq . $owner)}}<option value="{{.}}">{{index $.names .}} · {{.}}</option>{{end}}{{end}}</select></label>
+<button>{{tr "Pin for monitoring"}}</button></form>{{end}}{{end}}
 {{range $.pins}}{{if eq .workerId $sid}}
 <form hx-post="/v1/actions/detach"><input type="hidden" name="dispatcherId" value="{{.dispatcherId}}"><input type="hidden" name="workerId" value="{{$sid}}"><button>{{tr "Unpin"}}</button></form>
 {{end}}{{end}}</details>{{end}}
@@ -71,7 +80,7 @@
 {{range .assignments}}<article class="card">
 <div class="row"><span class="tag">{{label .stage}}</span>{{if .reason}}<span class="warning">{{label .reason}}</span>{{end}}
 {{if .due}}<span>{{if overdue .stage .due}}<b class="warning">{{tr "Overdue"}}</b>{{end}} {{tr "Report due"}} {{when .due}}</span>{{end}}</div>
-<h2>{{or .title .task}}</h2><p>{{.task}}</p>
+<h2>{{or .title .task}}</h2><small>{{tr "Assignment ID"}} · {{.assignmentId}}</small><p>{{.task}}</p>
 <small>{{with .dispatcherId}}{{index $.names .}}{{end}} → {{if .workerId}}{{index $.names .workerId}}{{else}}{{or .workerName (tr "Worker has not connected yet")}}{{end}}</small>
 <div class="entry"><b>{{tr "Criterion · revision"}} {{.termsVersion}}</b><p>{{.criterion}}</p>{{tr "Limitations —"}} {{.constraints}}</div>
 <div class="entry">{{.note}}<p>{{with .actor}}{{index $.names .}}{{end}} · {{when .created}}</p></div>
@@ -86,7 +95,15 @@
 <label>{{tr "Constraints"}}<textarea name="constraints" required>{{.constraints}}</textarea></label>
 <label>{{tr "Reason"}}<input type="text" name="note" required></label><button>{{tr "Send changes"}}</button></form></details>
 <details id="cancel-{{.assignmentId}}"><summary>{{tr "Transfer or cancel"}}</summary>
-<form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>{{tr "New worker"}}<select name="workerId" required>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}}</option>{{end}}{{end}}</select></label><button>{{tr "Request transfer"}}</button></form>
+{{if .resumeRequested}}
+<form hx-post="/v1/actions/replace">{{template "assignmentFields" .}}
+<p>{{.workerId}}</p>
+<label>{{tr "Working directory"}}<input name="cwd" required></label>
+<label><input type="checkbox" name="stopped" value="yes" required>{{tr "I verified that the worker stopped and cannot resume."}}</label>
+<button>{{tr "Start a new worker with the same terms"}}</button></form>
+{{end}}
+<p>{{tr "Before a transfer, select Allow once in the new worker’s Dispatcher connection settings."}}</p>
+<form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>{{tr "New worker"}}<select name="workerId" required><option value=""></option>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}} · {{.sessionId}}</option>{{end}}{{end}}</select></label><button>{{tr "Request transfer"}}</button></form>
 <form hx-post="/v1/actions/cancel">{{template "assignmentFields" .}}<label>{{tr "Reason for cancellation"}}<input type="text" name="note" required></label><button class="danger">{{tr "Request cancellation"}}</button></form></details>
 {{end}}</article>
 {{else}}<div class="card">{{if .filter.sessionId}}{{tr "This thread has no assignments."}}{{else}}{{tr "No assignments yet."}}{{end}}</div>{{end}}{{end}}

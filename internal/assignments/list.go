@@ -13,7 +13,8 @@ import (
 func view(a models.Assignment) map[string]any {
 	return map[string]any{
 		"assignmentId": a.ID, "taskId": a.TaskID, "dispatcherId": a.Dispatcher, "workerId": a.Worker,
-		"successorId": a.Successor, "createdWorker": a.CreatedWorker, "workerName": a.LegacyName,
+		"resumeRequested": a.ResumeRequested,
+		"successorId":     a.Successor, "createdWorker": a.CreatedWorker, "workerName": a.LegacyName,
 		"title": a.Title, "task": a.Task, "criterion": a.Criterion, "constraints": a.Constraints,
 		"stage": a.Stage, "reason": a.Reason, "note": a.Note, "due": a.Due, "questionId": a.QuestionID,
 		"actor": a.Actor, "revision": a.Revision, "termsVersion": a.TermsVersion, "created": a.Created,

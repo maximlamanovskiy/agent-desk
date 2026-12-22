@@ -119,3 +119,20 @@ func TestDispatcherTargetRouting(t *testing.T) {
 func testRuntime() Runtime {
 	return Runtime{host.Registry{Entries: []host.Entry{{ID: "dry", Simulation: true, SessionHost: dry.Host{}}, {ID: "agterm", NeedsTarget: true, SessionHost: agterm.Host{}}}}}
 }
+
+func TestExistingThreadCannotClaimLaunch(t *testing.T) {
+	t.Parallel()
+	db := database(t)
+	existing := event("existing", "proc", "SessionStart")
+	run(t, db, existing)
+	id := dryWorker(t, db)
+	existing.Fields["launchId"] = id
+	if run(t, db, existing)["bindAssignment"] != nil {
+		t.Fatal("existing thread claimed a launch")
+	}
+	fresh := event("new", "proc", "SessionStart")
+	fresh.Fields["launchId"] = id
+	if run(t, db, fresh)["bindAssignment"] != "a" {
+		t.Fatal("new worker lost its reservation")
+	}
+}

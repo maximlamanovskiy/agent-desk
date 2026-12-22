@@ -122,6 +122,12 @@ Run `agent-desk open` to open a browser. Use `agent-desk overlay questions` for 
 
 In **Sessions**, select **Start dispatcher** and choose a host. To use an existing thread, invoke the `$agent-desk:dispatcher` skill in that thread, then select **Make dispatcher** in the dashboard. To change the host for new assignments, select **Apply to workers** on the dispatcher card. Existing threads keep their current host.
 
+By default, the dispatcher starts a separate worker in the target directory. A pin allows monitoring only. In **Sessions**, open **Dispatcher connection** and select **Pin for monitoring** to pin one session.
+
+To give work to an existing session, tell the dispatcher which session and assignment you mean. Verify the task and IDs. In that session’s **Dispatcher connection**, select the dispatcher, enter the assignment ID and select **Allow once**. This works for pinned sessions too. A successful assignment or transfer consumes the permission and leaves any pin in place.
+
+If work stops, the dispatcher first requests a resume in the same thread. If the worker cannot resume, verify that it has stopped. Open **Assignments** → **Transfer or cancel**, enter the target directory, confirm the stop and select **Start a new worker with the same terms**. This replaces the worker in the same quota slot. Agent Desk cannot stop an external process for you. If the worker reports progress, check the new revision before taking further action.
+
 To pin all open independent sessions, ask the dispatcher to pin them. In **Sessions**, review the dispatcher ID and the list, then select **Pin listed sessions** or **Decline request** within ten minutes. A new request from the same dispatcher replaces the previous one. Agent Desk skips sessions that closed, reconnected or acquired an owner. Sessions opened later stay independent. Select **Dispatcher connection** → **Unpin** to remove a pin without interrupting an assignment.
 
 - **agterm** opens a separate background tab in the window where you opened the dashboard. If you switch windows, you can update the target on the dispatcher card.

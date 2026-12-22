@@ -5,6 +5,7 @@ type Assignment struct {
 	Title, Task, Criterion, Constraints       string
 	Stage, Reason, Note, Due, QuestionID      string
 	Actor, Created                            string
+	ResumeRequested                           bool `json:",omitempty"`
 	CreatedWorker                             bool
 	Revision, TermsVersion                    int
 	LegacyName, LegacyKey, LegacyRequest      string

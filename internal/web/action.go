@@ -10,6 +10,7 @@ import (
 
 var uuid = regexp.MustCompile("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
 var allowed = map[string]string{
+	"replace":         "assignmentId expectedRevision cwd stopped",
 	"setLanguage":     "language",
 	"decidePins":      "reference decision",
 	"reconcileLaunch": "operationId outcome reference",

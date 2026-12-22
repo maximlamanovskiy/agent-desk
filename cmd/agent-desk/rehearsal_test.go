@@ -71,6 +71,8 @@ func TestAssignmentAcrossRestart(t *testing.T) {
 	r.contains("sessions", "Thread")
 	r.contains("settings", "Technical event retention")
 	r.bulkPins(dispatcher, worker)
+	r.isolation(dispatcher, worker)
+	r.recovery(dispatcher)
 }
 
 func (r *rehearsal) bulkPins(dispatcher, worker string) {
@@ -269,9 +271,14 @@ func (r *rehearsal) awaitLaunch(id string) {
 
 func (r *rehearsal) hook(actor, launch string) {
 	r.Helper()
+	r.hookEvent(actor, launch, "SessionStart")
+}
+
+func (r *rehearsal) hookEvent(actor, launch, event string) {
+	r.Helper()
 	cmd := r.command(r.Context(), "hook")
 	cmd.Env = append(cmd.Env, "AGENT_DESK_LAUNCH_ID="+launch)
-	cmd.Stdin = bytes.NewReader(r.encode(fields{"hook_event_name": "SessionStart", "session_id": actor, "cwd": r.root}))
+	cmd.Stdin = bytes.NewReader(r.encode(fields{"hook_event_name": event, "session_id": actor, "cwd": r.root}))
 	if err := cmd.Run(); err != nil {
 		r.Fatal(err)
 	}
@@ -288,6 +295,11 @@ func (r *rehearsal) encode(value any) []byte {
 
 func (r *rehearsal) mcp(actor, tool string, args fields) fields {
 	r.Helper()
+	return r.callMCP(actor, tool, args, false)
+}
+
+func (r *rehearsal) callMCP(actor, tool string, args fields, wantError bool) fields {
+	r.Helper()
 	params := fields{"_meta": fields{"threadId": actor}, "name": tool, "arguments": args}
 	cmd := r.command(r.Context(), "mcp")
 	cmd.Stdin = bytes.NewReader(r.encode(fields{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}))
@@ -301,7 +313,7 @@ func (r *rehearsal) mcp(actor, tool string, args fields) fields {
 			Content []struct{ Text string }
 		}
 	}
-	if err = json.Unmarshal(out, &res); err != nil || res.Result.IsError || len(res.Result.Content) != 1 {
+	if err = json.Unmarshal(out, &res); err != nil || res.Result.IsError != wantError || len(res.Result.Content) != 1 {
 		r.Fatalf("MCP %s failed: %v", tool, err)
 	}
 	var value fields

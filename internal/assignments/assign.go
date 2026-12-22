@@ -73,8 +73,7 @@ func claim(ctx context.Context, tx *sql.Tx, a models.Assignment) error {
 		return err
 	}
 	allowed, err := exists(ctx, tx, `SELECT NOT EXISTS(SELECT 1 FROM assignment_latest WHERE active AND ?1 IN (worker,successor))
- AND (?4 OR EXISTS(SELECT 1 FROM assignment_pins WHERE worker=?1 AND dispatcher=?2
- UNION ALL SELECT 1 FROM assignment_grants WHERE worker=?1 AND dispatcher=?2 AND id=?3))`, a.Worker, a.Dispatcher, a.ID, a.CreatedWorker)
+ AND (?4 OR EXISTS(SELECT 1 FROM assignment_grants WHERE worker=?1 AND dispatcher=?2 AND id=?3))`, a.Worker, a.Dispatcher, a.ID, a.CreatedWorker)
 	if err != nil {
 		return err
 	}

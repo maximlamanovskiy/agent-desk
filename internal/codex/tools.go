@@ -24,13 +24,14 @@ var tools = []tool{
 	{"reply", "clarify", "Ask for clarification on this question.", "questionId text expectedRevision", "messageId requestId"},
 	{"resolve", "resolve", "Record an explicit decision. Supply an empty string if no limitations apply.", "questionId messageId decision limitations expectedRevision", "requestId"},
 	{"chat_answer", "chatAnswer", "Request confirmation of a direct user reply by turn ID. Never quote a reply here.", "questionId turnId expectedRevision", "requestId"},
-	{"create_assignment", "assign", "Delegate a task. Omit workerId only for an authorized launch.", "assignmentId taskId task criterion constraints", "workerId maxParallel cwd name due title requestId"},
+	{"create_assignment", "assign", "Launch a separate worker in cwd. An existing workerId requires explicit user direction and a one-time panel grant, even when pinned.", "assignmentId taskId task criterion constraints", "workerId maxParallel cwd name due title requestId"},
 	{"update_assignment", "report", "Report delivered, working, blocked, question, review or cancelled. Include due with zone for next contact.", "assignmentId status note expectedRevision", "due questionId requestId"},
 	{"list_assignments", "assignments", "Read assignments and history visible to this thread.", "", "cursor"},
 	{"review_assignment", "review", "Record the review decision accepted or returned and the reason.", "assignmentId decision note expectedRevision", "requestId"},
 	{"amend_assignment", "amend", "Apply a change explicitly requested by the user. Record their instruction in note.", "assignmentId task constraints criterion note expectedRevision", "requestId"},
 	{"cancel_assignment", "cancel", "Cancel an authorized assignment and explain why.", "assignmentId note expectedRevision", "requestId"},
-	{"transfer_assignment", "transfer", "Request handover to the replacement worker.", "assignmentId workerId expectedRevision", "requestId"},
+	{"resume_assignment", "resume", "Ask the current worker to resume interrupted work. Check progress before requesting a replacement.", "assignmentId expectedRevision note", "requestId"},
+	{"transfer_assignment", "transfer", "Hand over to an existing worker only with explicit user direction and a one-time panel grant.", "assignmentId workerId expectedRevision", "requestId"},
 }
 
 func catalog() []any {

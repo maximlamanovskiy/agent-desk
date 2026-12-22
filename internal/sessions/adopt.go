@@ -15,7 +15,7 @@ func (rt Runtime) BindThread(ctx context.Context, db *sql.DB, op, id string) err
 	if err != nil || !e.Direct || e.ValidateReference(id) != nil {
 		return contract.Fail("invalid_transition")
 	}
-	r, err := db.ExecContext(ctx, "UPDATE desk_launches SET thread=?1,host_ref=?1,detail='bound' WHERE id=?2 AND thread IS NULL AND detail='starting'", id, op)
+	r, err := db.ExecContext(ctx, "UPDATE desk_launches SET thread=?1,host_ref=?1,detail='bound' WHERE id=?2 AND thread IS NULL AND detail='starting' AND NOT EXISTS(SELECT 1 FROM desk_connections WHERE thread=?1)", id, op)
 	if err != nil {
 		return err
 	}

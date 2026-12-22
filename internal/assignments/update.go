@@ -35,6 +35,7 @@ func update(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Resul
 	if err := checkQuestion(ctx, tx, next); err != nil {
 		return nil, err
 	}
+	next.ResumeRequested = c.Op == "resume"
 	r, e := save(ctx, tx, next, target)
 	recipients(r, c, a, next)
 	return r, e
@@ -56,6 +57,8 @@ func checkQuestion(ctx context.Context, tx *sql.Tx, a models.Assignment) error {
 
 func authorize(a models.Assignment, c contract.Command) error {
 	allowed := map[string]bool{
+		"resume":   c.Actor == a.Dispatcher,
+		"replace":  c.Actor == "user",
 		"amend":    c.Actor == a.Worker || c.Actor == "user",
 		"report":   c.Actor == a.Worker || c.Actor == a.Successor,
 		"review":   c.Actor == a.Dispatcher,
@@ -97,6 +100,8 @@ func transition(a models.Assignment, c contract.Command) (models.Assignment, str
 func change(a models.Assignment, c contract.Command) (models.Assignment, string, error) {
 	f := c.Fields
 	switch c.Op {
+	case "resume", "replace":
+		return recoverWorker(a, c)
 	case "transfer":
 		a.Successor = f["workerId"]
 		return a, a.Successor, nil
@@ -215,7 +220,7 @@ func recipients(r contract.Result, c contract.Command, before, after models.Assi
 	case c.Op == "transfer":
 		r["alsoNotify"] = before.Worker
 		r["extraSubject"] = "handoff_pending"
-	case before.Worker != after.Worker:
+	case before.Worker != after.Worker && after.Worker != "":
 		r["alsoNotify"] = before.Worker
 		r["extraSubject"] = "handoff_complete"
 	}

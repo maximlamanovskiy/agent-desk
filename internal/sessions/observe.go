@@ -20,16 +20,26 @@ func (rt Runtime) observe(ctx context.Context, tx *sql.Tx, c contract.Command) (
 	if state == "" {
 		return nil, contract.Fail("invalid_request")
 	}
+	return rt.observeConnection(ctx, tx, c, state)
+}
+
+func (rt Runtime) observeConnection(ctx context.Context, tx *sql.Tx, c contract.Command, state string) (contract.Result, error) {
 	result := contract.Result{"sessionId": c.Actor}
+	fresh, err := newLaunchThread(ctx, tx, c)
+	if err != nil {
+		return nil, err
+	}
 	changed, err := rt.updateConnection(ctx, tx, c, state)
 	if err != nil {
 		return nil, err
 	}
-	if !needsBinding(changed, f, state) {
+	if !needsBinding(changed, c.Fields, state) {
 		return result, nil
 	}
-	if err = rememberProof(ctx, tx, c); err != nil {
-		return nil, err
+	if fresh {
+		if err = rememberProof(ctx, tx, c); err != nil {
+			return nil, err
+		}
 	}
 	return register(ctx, tx, c)
 }
