@@ -86,3 +86,19 @@ func TestExplicitCorrection(t *testing.T) {
 		t.Fatal("correction lost")
 	}
 }
+
+func TestDismissQuestionGuards(t *testing.T) {
+	t.Parallel()
+	d := desk{t, open(t, Schema)}
+	f := fields{"questionId": d.publish(), "expectedRevision": "1", "draftRevision": "0"}
+	d.reject(contract.Command{Actor: "owner", Op: "dismissQuestion", Fields: f}, "forbidden")
+	d.run("user", "draft", fields{"questionId": f["questionId"], "expectedRevision": "1", "draftRevision": "0", "text": "private"})
+	d.reject(contract.Command{Actor: "user", Op: "dismissQuestion", Fields: f}, "stale_revision")
+	f["draftRevision"] = "1"
+	d.run("user", "dismissQuestion", f)
+	if d.first("user")["draft"] != "private" {
+		t.Fatal("draft lost")
+	}
+	f["expectedRevision"] = "2"
+	d.reject(contract.Command{Actor: "user", Op: "dismissQuestion", Fields: f}, "invalid_transition")
+}

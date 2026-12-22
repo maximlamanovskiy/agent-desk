@@ -106,3 +106,50 @@ func addOld(t *testing.T, d *Desk) {
 		t.Fatal(e)
 	}
 }
+
+func TestDismissQuestion(t *testing.T) {
+	t.Parallel()
+	d := databaseFor(t)
+	call := func(c contract.Command) contract.Result {
+		t.Helper()
+		r, err := d.Call(t.Context(), c)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Op, err)
+		}
+		return r
+	}
+	publish := func(key string) string {
+		return call(contract.Command{Actor: "owner", Op: "publish", Key: key, Fields: map[string]string{"topicKey": "release", "title": "Release", "questionKey": key, "text": key, "impact": "decision"}})["questionId"].(string)
+	}
+	id := publish("when")
+	other := publish("where")
+	call(contract.Command{Actor: "user", Op: "answer", Key: "answer", Fields: map[string]string{"questionId": id, "text": "Monday", "expectedRevision": "1", "draftRevision": "0"}})
+	closeQuestion := contract.Command{Actor: "user", Op: "dismissQuestion", Key: "close", Fields: map[string]string{"questionId": id, "expectedRevision": "2", "draftRevision": "0"}}
+	call(closeQuestion)
+	call(closeQuestion)
+	list := func(status string) []map[string]any {
+		return call(contract.Command{Actor: "user", Op: "questions", Fields: map[string]string{"status": status, "archived": "false"}})["questions"].([]map[string]any)
+	}
+	if open := list("open"); len(open) != 1 || open[0]["questionId"] != other {
+		t.Fatal("wrong open questions", open)
+	}
+	checkDismissedHistory(t, list("resolved"), id)
+	if len(call(contract.Command{Actor: "owner", Op: "check_answers"})["answers"].([]map[string]any)) != 0 {
+		t.Fatal("obsolete answer still pending")
+	}
+	notices := call(contract.Command{Actor: "owner", Op: "pending"})["messages"].([]map[string]any)
+	if len(notices) != 2 || notices[1]["subject"] != "dismissQuestion" || notices[1]["objectId"] != id {
+		t.Fatal("wrong closure notice", notices)
+	}
+}
+
+func checkDismissedHistory(t *testing.T, history []map[string]any, id string) {
+	t.Helper()
+	if len(history) != 1 || history[0]["questionId"] != id || len(history[0]["decisions"].([]map[string]any)) != 0 {
+		t.Fatal("wrong history", history)
+	}
+	messages := history[0]["messages"].([]map[string]any)
+	if len(messages) != 1 || messages[0]["text"] != "Monday" {
+		t.Fatal("answer changed", messages)
+	}
+}

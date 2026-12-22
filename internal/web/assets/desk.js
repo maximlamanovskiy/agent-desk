@@ -199,6 +199,14 @@ async function compare(form){
  byId("current").replaceChildren(wrap)
  byId("conflict").showModal()
 }
+document.addEventListener("htmx:confirm",async e=>{
+ const form=e.detail.elt
+ if(!form.matches(".dismiss-question"))return
+ const card=form.closest("[data-question]")
+ if(![...dirty].some(edit=>card.contains(edit)))return
+ e.preventDefault()
+ if(await confirmEdit(tr("Discard unsaved edits and close this question?","Отменить несохранённые изменения и закрыть вопрос?"),tr("Close question","Закрыть вопрос")))e.detail.issueRequest(true)
+})
 document.addEventListener("htmx:configRequest",e=>{
  const form=e.detail.elt
  if(form.matches(".compose,.chat")&&!form.elements.text.value.trim()){
@@ -234,6 +242,10 @@ document.addEventListener("htmx:afterRequest",e=>{
  }
  feedback.removeAttribute("role")
  dirty.delete(elt)
+ if(elt.matches(".dismiss-question")){
+  for(const form of dirty)if(scope.contains(form))dirty.delete(form)
+  scope.remove()
+ }
  if(elt.matches(".draft"))dirty.delete(scope.querySelector(".compose"))
  if(xhr.status===202)statusCheck()
  else if(elt.matches(".compose,.draft,.chat")&&dirty.size)refreshQuestion(scope,xhr).catch(()=>warn(tr("Could not refresh the question. Your edits are still here.","Не удалось обновить вопрос. Ваш ввод сохранён в окне.")))

@@ -7,7 +7,8 @@
 <p>{{.context}}</p><h2>{{.text}}</h2>
 {{range .messages}}<div class="entry"><small>{{label .author}} · {{label .channel}} · {{when .created}}{{if ne .delivery "not_required"}} · {{label .delivery}}{{end}}</small><div class="copy">{{.text}}</div></div>{{end}}
 {{range .decisions}}<div class="entry"><b>{{tr "Decision"}} {{.version}} · {{label .channel}}</b><p>{{.decision}}</p>{{if .limitations}}{{tr "Limitations —"}} {{.limitations}}{{end}}</div>{{end}}
-{{if and (eq .status "resolved") (not .decisions)}}<p class="tag">{{tr "Closed without a decision"}}</p>{{end}}
+{{if and (eq .status "resolved") (eq .waiting "none")}}<p class="tag">{{tr "No longer relevant"}}</p>
+{{else if and (eq .status "resolved") (not .decisions)}}<p class="tag">{{tr "Closed without a decision"}}</p>{{end}}
 {{if .conflict}}<p class="warning">{{tr "Answers conflict. Clarification needed."}}</p>{{else if and (eq .status "open") (eq .waiting "agent")}}<p class="ok tag">{{tr "Sent. Awaiting processing."}}</p>{{end}}
 {{if or .archived (eq .status "resolved")}}
 <form hx-post="/v1/actions/{{if .archived}}restore{{else}}archive{{end}}">
@@ -36,17 +37,33 @@
 <details id="write-{{.questionId}}" {{if or .draft (eq .status "open")}}open{{end}}><summary>{{if and (eq .status "resolved") .decisions}}{{tr "Change decision"}}{{else}}{{tr "Reply"}}{{end}}</summary>
 {{$q:=.}}
 <div class="opts">{{range .options}}<button type="button" data-option="{{.}}">{{.}}{{if eq . $q.recommended}} {{tr "· recommended"}}{{end}}</button>{{end}}</div>
-<form hx-post="/v1/actions/answer" class="compose">
+<form hx-post="/v1/actions/answer" class="compose" id="answer-{{.questionId}}">
 <input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
 <textarea id="draft-{{.questionId}}" aria-label="{{tr "Answer"}}" name="text" rows="3" placeholder="{{tr "Write an answer or edit an option"}}">{{.draft}}</textarea>
 {{if .messages}}<label><input type="checkbox" name="correction" value="true"> {{tr "I am changing my previous answer"}}</label>{{end}}
-<button class="primary">{{tr "Send"}}</button></form>
+</form>
+<div class="answer-actions">
+<button form="answer-{{.questionId}}" class="primary">{{tr "Send"}}</button>
 <form hx-post="/v1/actions/draft" class="draft" hx-include="#draft-{{.questionId}}">
 <input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
 <button>{{tr "Save draft"}}</button></form>
+{{template "dismissQuestion" .}}
+</div>
 </details>
-{{else if .draft}}<p>{{tr "Draft"}}</p><div class="copy">{{.draft}}</div>{{end}}
+{{else}}
+{{if .draft}}<p>{{tr "Draft"}}</p><div class="copy">{{.draft}}</div>{{end}}
+{{template "dismissQuestion" .}}
+{{end}}
 </article>
 {{else}}
 <div class="card">{{if or .filter.sessionId .filter.topicId .filter.questionId}}{{tr "No matching records."}}{{else if eq .section "questions"}}{{tr "No open questions."}}{{else}}{{tr "No records yet."}}{{end}}</div>
 {{end}}{{end}}
+
+{{define "dismissQuestion"}}
+{{if and (eq .status "open") (not .archived)}}
+<form hx-post="/v1/actions/dismissQuestion" class="dismiss-question">
+<input type="hidden" name="questionId" value="{{.questionId}}"><input type="hidden" name="expectedRevision" value="{{.revision}}"><input type="hidden" name="draftRevision" value="{{.draftRevision}}">
+<button>{{tr "No longer relevant"}}</button>
+</form>
+{{end}}
+{{end}}

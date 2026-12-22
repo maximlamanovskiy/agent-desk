@@ -119,10 +119,13 @@ func TestQuestionActionsWithoutDraft(t *testing.T) {
 		return page, err
 	}))
 	html := b.send("/v1/view/questions", nil).Body.String()
-	_, compose, _ := strings.Cut(html, `<form hx-post="/v1/actions/answer" class="compose">`)
+	_, compose, _ := strings.Cut(html, `<form hx-post="/v1/actions/answer" class="compose" id="answer-q">`)
 	compose, _, _ = strings.Cut(compose, "</form>")
-	if !strings.Contains(compose, `<textarea id="draft-q"`) || !strings.Contains(compose, ">Send</button>") || !strings.Contains(html, `hx-include="#draft-q"`) {
+	if !strings.Contains(compose, `<textarea id="draft-q"`) || !strings.Contains(html, `form="answer-q" class="primary">Send</button>`) || !strings.Contains(html, `hx-include="#draft-q"`) {
 		t.Fatal("missing send or save action for current input")
+	}
+	if !strings.Contains(html, `hx-post="/v1/actions/dismissQuestion"`) || !strings.Contains(html, ">No longer relevant</button>") {
+		t.Fatal("missing question dismissal")
 	}
 	if !strings.Contains(html, `name="chatCandidate" value="linked"`) || !strings.Contains(html, "Paste the original") {
 		t.Fatal("missing separate confirmation field")

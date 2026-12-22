@@ -25,7 +25,7 @@ Go's html/template renders the page shell and fragments. Bundled HTMX requests t
 | Section | Contents and actions |
 |---|---|
 | Sessions | Dispatcher groups and independent conversations. Rows show the name, connection state, pending question count and selected conversation. The right pane shows the task, stage, latest report, deadline and blockers |
-| Questions | Shared queue with an optional agent filter. Show blocked work first, then decisions needed before the next step, then deferred answers. Show the oldest questions first in each group |
+| Questions | Shared queue with an optional agent filter. Show blocked work first, then decisions needed before the next step, then deferred answers. Show the oldest questions first in each group | The panel action `dismissQuestion` checks both revisions, closes only the open question and queues a notice for its owner in the same transaction. It retains messages, prior decisions and the saved draft in History. Pending answers stop awaiting processing. A stale request leaves the question unchanged. No schema migration is required.
 | Assignments | Worker, criterion and revision, stage, overdue indicator, constraints and history. Restore filters, scroll position and focus when the user returns from a linked question |
 | History | Original answer, source, time, decision, limitations and amendments. Separate actions archive and restore topics |
 | Settings | Storage size, data volume, technical event retention period, records selected for one-time deletion and confirmation |

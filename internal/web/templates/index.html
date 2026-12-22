@@ -63,6 +63,7 @@
 {{else if eq .op "focusSession"}}{{tr "Session opened."}}
 {{else if eq .op "promoteDispatcher"}}{{tr "Dispatcher settings saved. If you have not used the dispatcher skill in this thread yet, invoke it now."}}
 {{else if eq .op "decidePins"}}{{if .declined}}{{tr "Request declined."}}{{else}}{{tr "Sessions pinned"}} — {{.pinned}}{{end}}
+{{else if eq .op "dismissQuestion"}}{{tr "Question closed. You can find it in History."}}
 {{else if eq .op "draft"}}{{tr "Draft saved."}}
 {{else if eq .op "answer"}}{{tr "Sent. The agent has not processed the answer yet."}}
 {{else}}{{tr "Changes saved."}}{{end}}

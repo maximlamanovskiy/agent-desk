@@ -13,6 +13,7 @@ var allowed = map[string]string{
 	"decidePins":      "reference decision",
 	"reconcileLaunch": "operationId outcome reference",
 	"draft":           "questionId expectedRevision draftRevision text",
+	"dismissQuestion": "questionId expectedRevision draftRevision",
 	"answer":          "questionId expectedRevision draftRevision text correction chatCandidate",
 	"archive":         "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
 	"grant": "dispatcherId workerId mode assignmentId", "pin": "dispatcherId workerId", "detach": "dispatcherId workerId",

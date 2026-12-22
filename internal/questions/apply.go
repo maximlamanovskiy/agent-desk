@@ -28,7 +28,7 @@ func (op operation) dispatch(ctx context.Context) (contract.Result, error) {
 		return op.list(ctx)
 	case "archive", "restore", "archiveResolved":
 		return op.archive(ctx)
-	case "answer", "draft", "chatAnswer", "clarify", "resolve":
+	case "answer", "draft", "chatAnswer", "clarify", "resolve", "dismissQuestion":
 		return op.change(ctx)
 	case "publish":
 		return op.publish(ctx)

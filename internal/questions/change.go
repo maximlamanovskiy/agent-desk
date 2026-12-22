@@ -15,15 +15,20 @@ type card struct {
 	conflict                                                            bool
 }
 
-func (op operation) change(ctx context.Context) (contract.Result, error) {
+func (op operation) loadCard(ctx context.Context) (card, error) {
 	q := card{id: op.Fields["questionId"]}
 	err := op.tx.QueryRowContext(ctx, `SELECT q.topic_id,q.owner,q.status,q.waiting,q.revision,q.draft,q.draft_revision,q.conflict,
  coalesce(m.id,''),coalesce(m.text,''),coalesce(m.channel,'')
  FROM q_questions q LEFT JOIN q_messages m ON m.seq=(SELECT max(seq) FROM q_messages WHERE question_id=q.id AND author='user')
  WHERE q.id=?`, q.id).Scan(&q.topic, &q.owner, &q.status, &q.waiting, &q.revision, &q.draft, &q.draftRevision, &q.conflict, &q.lastID, &q.lastText, &q.channel)
 	if err == sql.ErrNoRows {
-		return nil, contract.Fail("not_found")
+		return q, contract.Fail("not_found")
 	}
+	return q, err
+}
+
+func (op operation) change(ctx context.Context) (contract.Result, error) {
+	q, err := op.loadCard(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +41,8 @@ func (op operation) change(ctx context.Context) (contract.Result, error) {
 	switch op.Op {
 	case "draft":
 		return op.saveDraft(ctx, q)
+	case "dismissQuestion":
+		return op.dismiss(ctx, q)
 	case "resolve":
 		return op.resolve(ctx, q)
 	default:
@@ -44,7 +51,7 @@ func (op operation) change(ctx context.Context) (contract.Result, error) {
 }
 
 func (op operation) validate(q card) error {
-	panel := op.Op == "draft" || op.Op == "answer"
+	panel := op.Op == "draft" || op.Op == "answer" || op.Op == "dismissQuestion"
 	if panel != (op.Actor == "user") || (!panel && op.Actor != q.owner) {
 		return contract.Fail("forbidden")
 	}
@@ -122,7 +129,7 @@ func (op operation) fromChat() bool {
 	return op.Op == "chatAnswer" || op.Fields["confirmedChat"] == "true"
 }
 func (q card) disputed(text string, correction bool) bool {
-	if correction || q.waiting == "user" {
+	if correction || q.waiting == "user" || q.waiting == "none" {
 		return false
 	}
 	return q.conflict || (q.lastID != "" && q.lastText != text)
@@ -150,4 +157,16 @@ func (op operation) clarify(ctx context.Context, q card, id string) error {
 
 func (q card) canResolve(id string) bool {
 	return !q.conflict && q.status == "open" && q.waiting == "agent" && q.lastID != "" && id == q.lastID
+}
+
+func (op operation) dismiss(ctx context.Context, q card) (contract.Result, error) {
+	if q.status != "open" {
+		return nil, contract.Fail("invalid_transition")
+	}
+	_, err := op.tx.ExecContext(ctx, "UPDATE q_messages SET delivery='not_required' WHERE question_id=? AND delivery='pending'", q.id)
+	if err != nil {
+		return nil, err
+	}
+	_, err = op.tx.ExecContext(ctx, "UPDATE q_questions SET status='resolved', waiting='none', conflict=0, revision=revision+1 WHERE id=?", q.id)
+	return contract.Result{"questionId": q.id, "revision": q.revision + 1, "resolved": true, "notifyThread": q.owner}, err
 }

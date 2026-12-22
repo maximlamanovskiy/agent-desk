@@ -24,6 +24,11 @@ aside a:hover,aside a[aria-current=true]{background:#294958}
 .bar{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:6px 4%;background:#122934;color:white;font-size:12px}
 .bar button{background:#294958;color:white}
 form{margin:12px 0}
+.answer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.answer-actions form{margin:0}
+.answer-actions .dismiss-question{margin-left:auto}
+.dismiss-question button{background:transparent;color:#ad3923}
+.dismiss-question button:hover{background:#ffebe7}
 input[type=number]{padding:9px;border:1px solid var(--line);border-radius:8px;width:9em}
 .blocking{border-left:4px solid #ee7866}
 .blocking .tag:first-of-type{background:#ffebe7;color:#ad3923}
