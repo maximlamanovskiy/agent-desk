@@ -35,18 +35,46 @@ func (rt Runtime) launchNext(ctx context.Context, db *sql.DB, e host.Entry) (boo
 	}
 	l.OnThread = func(ctx context.Context, id string) error { return rt.BindThread(ctx, db, l.ID, id) }
 	receipt, err := rt.start(ctx, e, l)
-	status := "awaiting"
-	if e.Direct {
-		status = "ready"
+	return true, errors.Join(err, recordLaunch(ctx, db, l, launchResult{receipt, err, e.Direct}))
+}
+
+type launchResult struct {
+	receipt host.Receipt
+	failure error
+	direct  bool
+}
+
+func (out launchResult) status() string {
+	switch {
+	case errors.Is(out.failure, host.ErrNotStarted):
+		return "failed"
+	case out.failure != nil:
+		return "uncertain"
+	case out.direct:
+		return "ready"
+	default:
+		return "awaiting"
 	}
+}
+
+func recordLaunch(ctx context.Context, db *sql.DB, l launch, out launchResult) error {
+	status := out.status()
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		status = "uncertain"
+		return err
 	}
-	if errors.Is(err, host.ErrNotStarted) {
-		status = "failed"
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx, `UPDATE desk_launches SET detail=?,host_ref=? WHERE id=? AND detail IN ('starting','bound')`, status, out.receipt.Reference, l.ID)
+	if err != nil {
+		return err
 	}
-	_, writeErr := db.ExecContext(ctx, `UPDATE desk_launches SET detail=?,host_ref=? WHERE id=? AND detail IN ('starting','bound')`, status, receipt.Reference, l.ID)
-	return true, errors.Join(err, writeErr)
+	if tab := out.receipt.Worker; tab != nil && status == "awaiting" && !l.Dispatcher {
+		_, err = tx.ExecContext(ctx, "INSERT INTO worker_tabs VALUES(?,?,?,?,?)", l.ID, tab.Reference, tab.Window, tab.Surface, tab.Selection)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 func (rt Runtime) start(ctx context.Context, e host.Entry, l launch) (host.Receipt, error) {
 	if !e.Simulation {

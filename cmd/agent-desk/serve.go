@@ -145,9 +145,16 @@ func (h handler) jobs(ctx context.Context, db *sql.DB) {
 			}
 			h.launch(ctx, db)
 			h.deliver(ctx, db)
+			h.closeWorker(ctx)
 		}
 	}
 }
+func (h handler) closeWorker(ctx context.Context) {
+	if err := h.desk.CloseNext(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "worker tab close unconfirmed")
+	}
+}
+
 func (h handler) deliver(ctx context.Context, db *sql.DB) {
 	agent := h.desk.Runtime.Agent
 	if !agent.Enabled() {

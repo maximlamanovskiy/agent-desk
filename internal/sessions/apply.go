@@ -8,6 +8,7 @@ import (
 )
 
 const Schema = `
+CREATE TABLE IF NOT EXISTS worker_tabs(operation TEXT PRIMARY KEY,reference TEXT NOT NULL,window TEXT NOT NULL,surface TEXT NOT NULL,selection TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS desk_connections(
  agent TEXT,thread TEXT,connection TEXT,generation INTEGER NOT NULL,
  cwd TEXT,host_type TEXT,host_ref TEXT,surface TEXT,

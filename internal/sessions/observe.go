@@ -60,12 +60,17 @@ func start(ctx context.Context, tx *sql.Tx, c contract.Command) error {
 func refresh(ctx context.Context, tx *sql.Tx, c contract.Command, state string) (bool, error) {
 	f := c.Fields
 	result, err := tx.ExecContext(ctx, `UPDATE desk_connections
- SET state=?1,seen=?2,turn=coalesce(nullif(?3,''),turn),new_work=max(new_work,?1='working')
+ SET state=?1,seen=?2,turn=coalesce(nullif(?3,''),turn),
+ new_work=max(new_work,CASE
+ WHEN ?1 IN ('working','idle') AND (?3='' OR host_type!=?6 OR host_ref!=?7 OR surface!=?8) THEN 1
+ WHEN ?1='working' AND NOT (?9 OR (?10 AND state='connected' AND generation=1)) THEN 1
+ ELSE 0 END)
  WHERE thread=?4 AND connection=?5
  AND generation=(SELECT max(generation) FROM desk_connections WHERE thread=?4)
  AND state<>'offline'
  AND (?1<>'idle' OR turn='' OR ?3='' OR turn=?3)
- AND (?1<>'connected' OR state='connected')`, state, time.Now().UTC().Format(time.RFC3339Nano), f["turnId"], c.Actor, f["connectionId"])
+ AND (?1<>'connected' OR state='connected')`, state, time.Now().UTC().Format(time.RFC3339Nano), f["turnId"], c.Actor, f["connectionId"],
+		f["host"], f["hostRef"], f["surface"], f["serviceNotice"] == "yes", f["bootstrap"] == "worker")
 	if err != nil {
 		return false, err
 	}
@@ -131,5 +136,9 @@ func (rt Runtime) updateConnection(ctx context.Context, tx *sql.Tx, c contract.C
 	if err := ensureConnection(ctx, tx, c); err != nil {
 		return false, err
 	}
-	return refresh(ctx, tx, c, state)
+	changed, err := refresh(ctx, tx, c, state)
+	if err == nil && !changed && state == "working" {
+		_, err = tx.ExecContext(ctx, "UPDATE desk_connections SET new_work=1 WHERE thread=?", c.Actor)
+	}
+	return changed, err
 }

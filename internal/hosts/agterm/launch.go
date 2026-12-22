@@ -29,7 +29,11 @@ func (h Host) Launch(ctx context.Context, r host.Launch) (host.Receipt, error) {
 	if err != nil {
 		return host.Receipt{}, errors.New("agterm launch unconfirmed")
 	}
-	return h.receipt(raw)
+	receipt, err := h.receipt(raw)
+	if err == nil && !r.Dispatcher {
+		receipt.Worker = initialTab(ctx, r.Target, receipt.Reference)
+	}
+	return receipt, err
 }
 func (h Host) receipt(raw []byte) (host.Receipt, error) {
 	var reply struct {

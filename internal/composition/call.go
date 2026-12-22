@@ -187,6 +187,16 @@ func (d *Desk) mutate(ctx context.Context, tx *sql.Tx, c contract.Command) (cont
 	return d.execute(ctx, tx, c)
 }
 func (d *Desk) observe(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	delete(c.Fields, "serviceNotice")
+	if id := c.Fields["notice"]; id != "" {
+		var known bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM notices WHERE id=? AND target=? AND attempts>0)", id, c.Actor).Scan(&known); err != nil {
+			return nil, err
+		}
+		if known {
+			c.Fields["serviceNotice"] = "yes"
+		}
+	}
 	result, e := d.dispatch(ctx, tx, c)
 	if e != nil {
 		return nil, e

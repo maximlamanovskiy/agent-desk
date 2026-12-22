@@ -65,13 +65,29 @@ func observe(raw []byte, location host.Location) (contract.Command, error) {
 	switch e.Event {
 	case "SessionStart", "SessionEnd", "Stop":
 	case "UserPromptSubmit":
-		if validPrompt(e.Prompt) {
-			fields["prompt"] = e.Prompt
-		}
+		classifyPrompt(e, fields)
 	default:
 		return contract.Command{}, contract.Fail("invalid_request")
 	}
 	return contract.Command{Actor: e.Thread, Op: "observe", Fields: fields, Key: key(e.Thread, "observe", fields)}, nil
+}
+
+func classifyPrompt(e hookEvent, fields map[string]string) {
+	if e.Prompt == (Adapter{}).Prompt(false) {
+		fields["bootstrap"] = "worker"
+	} else if id := noticeID(e.Prompt); id != "" {
+		fields["notice"] = id
+	} else if validPrompt(e.Prompt) {
+		fields["prompt"] = e.Prompt
+	}
+}
+
+func noticeID(prompt string) string {
+	parts := strings.SplitN(prompt, " ", 3)
+	if len(parts) == 3 && len(parts[1]) == 26 && prompt == noticePrompt(parts[1]) {
+		return parts[1]
+	}
+	return ""
 }
 
 func connection(location host.Location) map[string]string {
