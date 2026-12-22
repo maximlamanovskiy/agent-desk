@@ -22,7 +22,7 @@ func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (co
 		return d.assignment(ctx, tx, c)
 	case "receipts", "pending", "deliveries", "acknowledge", "retry":
 		return messaging.Apply(ctx, tx, c)
-	case "storage", "cleanup", "previewCleanup", "retention":
+	case "setLanguage", "storage", "cleanup", "previewCleanup", "retention":
 		return storage.Apply(ctx, tx, c)
 	case "recoverClaim", "reconcileLaunch", "observe", "startDispatcher", "sessions", "operation":
 		return d.session(ctx, tx, c)

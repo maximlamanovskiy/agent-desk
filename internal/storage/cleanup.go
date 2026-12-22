@@ -25,6 +25,9 @@ func Apply(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result
 	if c.Actor != "user" {
 		return nil, contract.Fail("forbidden")
 	}
+	if c.Op == "setLanguage" {
+		return setLanguage(ctx, tx, c.Fields["language"])
+	}
 	if c.Op == "storage" {
 		s, e := stats(ctx, tx, time.Now().Unix()+1)
 		return contract.Result{"count": s.amount, "bytes": s.size, "dbBytes": s.total, "retentionDays": s.days}, e

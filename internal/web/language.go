@@ -1,11 +1,12 @@
 package web
 
 var russian = map[string]string{
-	"Rename":          "Переименовать",
-	"Name in Codex":   "Имя в Codex",
-	"Save name":       "Сохранить имя",
-	"Session details": "Подробности сессии",
-	"Copy ID":         "Скопировать ID",
+	"Choose English or Russian.": "Выберите английский или русский язык.",
+	"Rename":                     "Переименовать",
+	"Name in Codex":              "Имя в Codex",
+	"Save name":                  "Сохранить имя",
+	"Session details":            "Подробности сессии",
+	"Copy ID":                    "Скопировать ID",
 	"Enter a single line of 1 to 128 characters.": "Введите от 1 до 128 символов в одну строку.",
 	"Pin sessions to dispatcher":                  "Закрепить сессии за диспетчером",
 	"Only listed sessions that remain open and independent will be pinned until you unpin them. Current tasks will continue.": "За диспетчером закрепятся только сессии из списка, которые остались открытыми и самостоятельными. Текущие задачи продолжатся. Сессии можно открепить в любой момент.",

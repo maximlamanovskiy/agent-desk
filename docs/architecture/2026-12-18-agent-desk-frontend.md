@@ -52,3 +52,11 @@ Read sections through `GET /v1/view/{section}`. For actions, use `POST /v1/actio
 ## 7. Compatibility
 
 The existing dashboard in `~/.agents/skills/workflow/agent-questions/web-demo` already protects drafts and supports archiving, agent filtering, deadlines and navigation from assignments to questions. Preserve these features during migration. Resetting the prototype demonstration cannot delete real history. Simulating a status change with a prototype button cannot authorize an assignment stage change. Use the same data in agterm and a browser to verify input in two windows, navigation back to a question and connection loss.
+
+## Panel language
+
+Each profile stores one choice in SQLite because agterm discards overlay cookies when the panel closes. The browser and agterm share this preference. An empty profile uses English. Authentication cookies keep their existing lifetime.
+
+The authenticated action `POST /v1/actions/setLanguage` accepts a request ID and a language code (`en` or `ru`). The service commits the choice before notifying open panels. The shell and fragments read the same preference. A panel reloads when the response language changes, subject to the existing guard for unsaved edits. A failed save keeps the current page open.
+
+Startup creates the optional single-row table on existing profiles. Earlier binaries ignore it. Verify the default, both switches, a fresh session after restart and rejection of unsupported codes.

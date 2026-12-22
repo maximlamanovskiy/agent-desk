@@ -76,6 +76,7 @@ async function load(){
  const html=await response.text()
  const revision=Number(response.headers.get("X-Desk-Version"))
  if(seq!==sequence||dirty.size||writes||revision<version)return
+ if(response.headers.get("Content-Language")!==language){location.reload();return}
  if(revision<requested){load();return}
  version=revision
  if(screenNode.childElementCount)remember()
@@ -106,8 +107,21 @@ async function leave(){
 }
 byId("language").onclick=async()=>{
  if(!await leave())return
- document.cookie="agent_desk_language="+(language==="en"?"ru":"en")+"; Path=/; Max-Age=31536000; SameSite=Strict"
- location.reload()
+ const button=byId("language")
+ button.disabled=true
+ writes++
+ try{
+ const body=new URLSearchParams({language:language==="en"?"ru":"en",requestId:crypto.randomUUID()})
+ const response=await fetch("/v1/actions/setLanguage",{method:"POST",headers:{"X-CSRF-Token":csrf},body})
+ if(!response.ok){warn(await response.text());return}
+ }catch{
+ warn(tr("Could not confirm the language change. Try again.","Не удалось подтвердить смену языка. Повторите попытку."))
+ return
+ }finally{
+ writes--
+ button.disabled=false
+ }
+ await load()
 }
 function connect(){
  source?.close()
@@ -132,6 +146,7 @@ async function start(){
  if(!res.ok){warn(await res.text());return}
  if(!window.htmx){warn(tr("Could not load the panel. Refresh the page.","Не удалось загрузить панель. Обновите страницу."));return}
  csrf=res.headers.get("X-CSRF-Token")
+ byId("language").disabled=false
  await load()
  connect()
  }catch{network.textContent=tr("Disconnected. Reopen Agent Desk.","Нет связи. Откройте Agent Desk заново.")}

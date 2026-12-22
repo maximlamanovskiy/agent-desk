@@ -5,7 +5,7 @@
 <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0,"timeout":32000}'>
 <link rel="stylesheet" href="/assets/desk.css"><script defer src="/assets/htmx.min.js"></script><script defer src="/assets/desk.js"></script>
 </head><body hx-target="#feedback">
-<div class="bar"><span id="network" role="status">{{tr "Connecting…"}}</span><button id="refresh" type="button">{{tr "Refresh"}}</button><button type="button" id="language">{{if eq language "en"}}<span lang="ru">Русский</span>{{else}}<span lang="en">English</span>{{end}}</button></div>
+<div class="bar"><span id="network" role="status">{{tr "Connecting…"}}</span><button id="refresh" type="button">{{tr "Refresh"}}</button><button type="button" id="language" disabled>{{if eq language "en"}}<span lang="ru">Русский</span>{{else}}<span lang="en">English</span>{{end}}</button></div>
 <div id="feedback" aria-live="polite"></div><div id="screen"></div>
 <dialog id="confirm-edit" aria-labelledby="edit-prompt"><h2 id="edit-prompt"></h2>
 <form method="dialog"><button autofocus>{{tr "Cancel"}}</button> <button value="continue"></button></form></dialog>

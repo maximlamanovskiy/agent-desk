@@ -10,6 +10,7 @@ import (
 
 var uuid = regexp.MustCompile("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
 var allowed = map[string]string{
+	"setLanguage":     "language",
 	"decidePins":      "reference decision",
 	"reconcileLaunch": "operationId outcome reference",
 	"draft":           "questionId expectedRevision draftRevision text",
@@ -98,6 +99,7 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
+		"invalid_language":      {422, "Choose English or Russian."},
 		"invalid_name":          {422, "Enter a single line of 1 to 128 characters."},
 		"target_required":       {422, "Open the panel in the target window and try launching again."},
 		"host_unavailable":      {422, "Environment unavailable. Check the service settings."},

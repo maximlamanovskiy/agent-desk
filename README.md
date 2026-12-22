@@ -1,6 +1,6 @@
 # Agent Desk
 
-Agent Desk is a local dashboard for Codex on macOS and Linux. It runs as a single executable. The dashboard opens in English by default. Use the language control in the top bar to switch to Russian. Project documentation is always in English.
+Agent Desk is a local dashboard for Codex on macOS and Linux. It runs as a single executable. The dashboard opens in English by default. Use the language control in the top bar to switch to Russian. Agent Desk saves the choice in the profile database and uses it in both agterm and the browser, even after a restart. Project documentation is always in English.
 
 For reproducible builds, use the Go version in `go.mod` and golangci-lint 2.16.0. The ncruces Go driver includes SQLite, so you do not need a separate database service or system bindings through CGo. Agent Desk embeds HTMX 2.0.8 from the `htmx.org` package. Its license is in `internal/web/assets`.
 

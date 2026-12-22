@@ -9,11 +9,7 @@ import (
 )
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	lang := "en"
-	if c, err := r.Cookie("agent_desk_language"); err == nil && c.Value == "ru" {
-		lang = "ru"
-	}
-	w.Header().Set("Content-Language", lang)
+	w.Header().Set("Content-Language", "en")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
@@ -34,5 +30,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		r = r.WithContext(ctx)
 	}
+	if err := s.applyLanguage(w, r); err != nil {
+		failure(w, err, "")
+		return
+	}
 	s.mux.ServeHTTP(w, r)
+}
+
+func (s *Server) applyLanguage(w http.ResponseWriter, r *http.Request) error {
+	if s.Language == nil || strings.HasPrefix(r.URL.Path, "/assets/") || r.URL.Path == "/v1/events" {
+		return nil
+	}
+	lang, err := s.Language(r.Context())
+	if err != nil {
+		return err
+	}
+	if lang == "ru" {
+		w.Header().Set("Content-Language", lang)
+	}
+	return nil
 }

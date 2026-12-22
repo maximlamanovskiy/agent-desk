@@ -14,10 +14,9 @@ const origin = "http://127.0.0.1:42019"
 const requestID = "09c0fbb3-e121-4676-b78e-0bde394a0502"
 
 type browser struct {
-	server   *Server
-	token    string
-	cookie   *http.Cookie
-	language string
+	server *Server
+	token  string
+	cookie *http.Cookie
 }
 
 func (b browser) send(path string, fields url.Values) *httptest.ResponseRecorder {
@@ -30,9 +29,6 @@ func (b browser) send(path string, fields url.Values) *httptest.ResponseRecorder
 	r.Header.Set("Origin", origin)
 	if b.cookie != nil {
 		r.AddCookie(b.cookie)
-	}
-	if b.language != "" {
-		r.AddCookie(&http.Cookie{Name: "agent_desk_language", Value: b.language})
 	}
 	r.Header.Set("X-CSRF-Token", b.token)
 	w := httptest.NewRecorder()

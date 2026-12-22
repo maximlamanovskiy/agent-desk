@@ -66,7 +66,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if version > 2 {
 		return fmt.Errorf("unsupported schema %d", version)
 	}
-	for _, s := range []string{schema, assignments.Schema, questions.Schema, messaging.Schema, sessions.Schema, storage.Schema, "PRAGMA user_version=2"} {
+	for _, s := range []string{schema, assignments.Schema, questions.Schema, messaging.Schema, sessions.Schema, storage.Schema, storage.LanguageSchema, "PRAGMA user_version=2"} {
 		if _, e = tx.ExecContext(ctx, s); e != nil {
 			return e
 		}

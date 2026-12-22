@@ -53,6 +53,7 @@ func serve(ctx context.Context, dir string, s socket) error {
 
 func panelServer(desk *composition.Desk) *web.Server {
 	ui := web.New(desk.Call)
+	ui.Language = func(ctx context.Context) (string, error) { return storage.Language(ctx, desk.DB) }
 	ui.LocalNames = func(ctx context.Context, ids []string) (map[string]string, error) {
 		return sessions.ThreadNames(ctx, desk.DB, ids)
 	}

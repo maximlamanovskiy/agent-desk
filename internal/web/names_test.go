@@ -15,7 +15,7 @@ func TestNameChangesInPanel(t *testing.T) {
 	t.Parallel()
 	s := nameServer(t)
 	b := loginBrowser(t, s)
-	b.language = "ru"
+	s.Language = func(context.Context) (string, error) { return "ru", nil }
 	_, changed := s.snapshot()
 	go s.WatchNames(t.Context(), func(_ context.Context, ids []string) (map[string]string, error) {
 		return map[string]string{ids[0]: "Codex <title>"}, nil

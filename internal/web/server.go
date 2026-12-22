@@ -22,6 +22,7 @@ type login struct {
 }
 
 type Server struct {
+	Language             func(context.Context) (string, error)
 	LocalNames           func(context.Context, []string) (map[string]string, error)
 	CanRename, SyncNames bool
 	names                nameCache
