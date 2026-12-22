@@ -63,7 +63,7 @@ func dispatch(ctx context.Context, call caller, r request) map[string]any {
 	reply := map[string]any{"jsonrpc": "2.0", "id": r.ID}
 	switch r.Method {
 	case "initialize":
-		reply["result"] = map[string]any{"protocolVersion": protocol(r.Params.Protocol), "capabilities": map[string]any{"tools": struct{}{}}, "serverInfo": map[string]string{"name": "agent-desk", "version": "0.1.4"}}
+		reply["result"] = map[string]any{"protocolVersion": protocol(r.Params.Protocol), "capabilities": map[string]any{"tools": struct{}{}}, "serverInfo": map[string]string{"name": "agent-desk", "version": "0.1.5"}}
 	case "ping":
 		reply["result"] = struct{}{}
 	case "tools/list":
