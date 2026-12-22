@@ -3,7 +3,7 @@
 {{range .questions}}
 <article class="card {{.impact}}" id="q-{{.questionId}}" data-question="{{.questionId}}">
 <div class="row"><b>{{.title}}</b><span class="tag">{{label .impact}}</span></div>
-<small>{{or .owner (tr "No owner")}}</small>
+<small>{{with .owner}}{{index $.names .}}{{else}}{{tr "No owner"}}{{end}}</small>
 <p>{{.context}}</p><h2>{{.text}}</h2>
 {{range .messages}}<div class="entry"><small>{{label .author}} · {{label .channel}} · {{when .created}}{{if ne .delivery "not_required"}} · {{label .delivery}}{{end}}</small><div class="copy">{{.text}}</div></div>{{end}}
 {{range .decisions}}<div class="entry"><b>{{tr "Decision"}} {{.version}} · {{label .channel}}</b><p>{{.decision}}</p>{{if .limitations}}{{tr "Limitations —"}} {{.limitations}}{{end}}</div>{{end}}

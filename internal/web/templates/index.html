@@ -23,7 +23,7 @@
 {{range $.sessions}}{{if eq .owner $d}}{{template "sessionLink" .}}{{end}}{{end}}</details>
 {{end}}{{end}}
 {{range .externalGroups}}{{$d:=.id}}
-<details open id="group-{{$d}}"><summary>{{if .offline}}{{tr "Dispatcher offline"}}{{else}}{{tr "Dispatcher"}}{{end}} · {{.name}}</summary>
+<details open id="group-{{$d}}"><summary>{{if .offline}}{{tr "Dispatcher offline"}}{{else}}{{tr "Dispatcher"}}{{end}} · {{index $.names .id}}</summary>
 {{range $.sessions}}{{if eq .owner $d}}{{template "sessionLink" .}}{{end}}{{end}}</details>
 {{end}}
 <div class="cap">{{tr "Independent threads"}}</div>

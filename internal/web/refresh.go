@@ -22,6 +22,10 @@ func (s *Server) snapshot() (uint64, <-chan struct{}) {
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.names.viewers++
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.names.viewers--; s.mu.Unlock() }()
 	w.Header().Set("Content-Type", "text/event-stream")
 	controller := http.NewResponseController(w)
 	last, _ := strconv.ParseUint(r.Header.Get("Last-Event-ID"), 10, 64)

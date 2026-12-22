@@ -20,7 +20,8 @@ var allowed = map[string]string{
 	"amend": "assignmentId expectedRevision task criterion constraints note", "cancel": "assignmentId expectedRevision note", "transfer": "assignmentId expectedRevision workerId",
 	"previewCleanup": "days", "cleanup": "previewId", "retention": "days",
 	"promoteDispatcher": "sessionId host target", "startDispatcher": "name cwd host target", "retry": "messageId",
-	"focusSession": "sessionId",
+	"focusSession":  "sessionId",
+	"renameSession": "sessionId name",
 }
 
 func (s *Server) action(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +54,10 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.actionError(w, r, err, key, f)
 		return
+	}
+	if op == "renameSession" {
+		s.rememberName(f["sessionId"], strings.TrimSpace(f["name"]))
+		s.Refresh()
 	}
 	result["op"] = op
 	result["days"] = f["days"]
@@ -93,6 +98,7 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
+		"invalid_name":          {422, "Enter a single line of 1 to 128 characters."},
 		"target_required":       {422, "Open the panel in the target window and try launching again."},
 		"host_unavailable":      {422, "Environment unavailable. Check the service settings."},
 		"cwd_denied":            {422, "Cannot launch in this directory. Choose a directory under the allowed root."},
@@ -126,16 +132,20 @@ func protected(fields map[string]string) bool {
 }
 
 func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error, key string, f map[string]string) {
-	if err.Error() == "forbidden" && f["workerId"] != "" {
-		rows, e := s.call(r.Context(), contract.Command{Op: "sessions", Actor: "user", Fields: map[string]string{"sessionId": f["workerId"]}})
-		if e == nil {
-			items, _ := rows["sessions"].([]map[string]any)
-			for _, item := range items {
-				if owner, _ := item["owner"].(string); owner != "" {
-					http.Error(w, translate(w.Header().Get("Content-Language"), "Current dispatcher —")+" "+owner, http.StatusForbidden)
-					return
-				}
-			}
+	if err.Error() != "forbidden" || f["workerId"] == "" {
+		failure(w, err, key)
+		return
+	}
+	page, e := s.call(r.Context(), contract.Command{Op: "sessions", Actor: "user", Fields: map[string]string{"sessionId": f["workerId"]}})
+	if e != nil || s.populateNames(r.Context(), page) != nil {
+		failure(w, err, key)
+		return
+	}
+	names := page["names"].(map[string]string)
+	for _, item := range rows(page["sessions"]) {
+		if owner, _ := item["owner"].(string); owner != "" {
+			http.Error(w, translate(w.Header().Get("Content-Language"), "Current dispatcher —")+" "+names[owner], http.StatusForbidden)
+			return
 		}
 	}
 	failure(w, err, key)

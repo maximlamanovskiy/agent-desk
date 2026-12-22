@@ -137,7 +137,16 @@ async function start(){
  }catch{network.textContent=tr("Disconnected. Reopen Agent Desk.","Нет связи. Откройте Agent Desk заново.")}
 }
 
+document.addEventListener("reset",e=>{
+ const form=e.target
+ if(!form.matches(".rename"))return
+ dirty.delete(form)
+ delete form.dataset.request
+ form.closest("details").open=false
+ load()
+})
 function hasEdits(form){
+ if(form.matches(".rename"))return form.elements.name.value!==form.elements.name.defaultValue
  if(!form.matches(".compose,.chat"))return true
  const {text,correction}=form.elements
  if(correction?.checked)return true
@@ -163,6 +172,15 @@ document.addEventListener("click",async e=>{
  }
  const btn=e.target.closest("button")
  if(!btn)return
+ if(btn.dataset.copyId){
+ try{
+ await navigator.clipboard.writeText(btn.dataset.copyId)
+ feedback.textContent=tr("Session ID copied.","ID сессии скопирован.")
+ }catch{
+ btn.closest("details").querySelector("input").select()
+ warn(tr("Copy the selected ID manually.","Скопируйте выделенный ID вручную."))
+ }
+ }
  if(btn.hasAttribute("data-dismiss"))feedback.replaceChildren()
  if(btn.dataset.option||btn.hasAttribute("data-edit-chat")){
  const details=btn.closest("article").querySelector("details")
@@ -242,6 +260,7 @@ document.addEventListener("htmx:afterRequest",e=>{
  }
  feedback.removeAttribute("role")
  dirty.delete(elt)
+ if(elt.matches(".rename"))elt.closest("details").open=false
  if(elt.matches(".dismiss-question")){
   for(const form of dirty)if(scope.contains(form))dirty.delete(form)
   scope.remove()

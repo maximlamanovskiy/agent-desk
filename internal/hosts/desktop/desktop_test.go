@@ -52,6 +52,31 @@ func TestDesktopLaunch(t *testing.T) {
 		raw, _ := os.ReadFile(files[0])
 		return bytes.Contains(raw, []byte("desk-reply-421"))
 	})
+	checkNames(ctx, t, bound)
+}
+
+func checkNames(ctx context.Context, t *testing.T, bound string) {
+	t.Helper()
+	h := Host{}
+	if err := h.RenameThread(ctx, bound, "Проверка"); err != nil {
+		t.Fatal(err)
+	}
+	names, err := h.ThreadNames(ctx, []string{bound})
+	if err != nil || names[bound] != "Проверка" {
+		t.Fatalf("thread/list after rename: %v %v", names, err)
+	}
+	c, err := connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.close()
+	if err := c.call(2, "thread/name/set", params{"threadId": bound, "name": "External"}, new(params)); err != nil {
+		t.Fatal(err)
+	}
+	names, err = h.ThreadNames(ctx, []string{bound})
+	if err != nil || names[bound] != "External" {
+		t.Fatalf("external rename: %v %v", names, err)
+	}
 }
 
 func startDaemon(ctx context.Context, t *testing.T, base, url string) {

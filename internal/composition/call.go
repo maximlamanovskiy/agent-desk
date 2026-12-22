@@ -14,6 +14,7 @@ import (
 )
 
 type Desk struct {
+	RenameThread      func(context.Context, string, string) error
 	Runtime           sessions.Runtime
 	inputs            inputs
 	DB                *sql.DB
@@ -23,6 +24,9 @@ type Desk struct {
 }
 
 func (d *Desk) Call(ctx context.Context, c contract.Command) (contract.Result, error) {
+	if c.Op == "renameSession" {
+		return d.renameThread(ctx, c)
+	}
 	if c.Op == "focusSession" {
 		return d.focus(ctx, c)
 	}

@@ -9,15 +9,15 @@
 {{define "sessions"}}
 {{range .pinRequests}}
 <article class="card">
-<strong>{{tr "Pin sessions to dispatcher"}} {{.dispatcherId}}</strong>
+<strong>{{tr "Pin sessions to dispatcher"}} {{index $.names .dispatcherId}}</strong>
 <p>{{tr "Only listed sessions that remain open and independent will be pinned until you unpin them. Current tasks will continue."}}</p>
-<ul>{{range .sessionIds}}<li>{{.}}</li>{{end}}</ul>
+<ul>{{range .sessionIds}}<li>{{index $.names .}}</li>{{end}}</ul>
 <form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="pin"><button class="primary">{{tr "Pin listed sessions"}}</button></form>
 <form hx-post="/v1/actions/decidePins"><input type="hidden" name="reference" value="{{.reference}}"><input type="hidden" name="decision" value="decline"><button>{{tr "Decline request"}}</button></form>
 </article>
 {{end}}
 {{range .launches}}{{if ne .status "succeeded"}}<div class="card">{{.name}} · {{.host}} · {{if eq .status "failed"}}{{tr "Launch failed"}}{{else}}{{tr "Waiting for connection"}}{{end}} · {{.operationId}}
-{{if and (eq .detail "uncertain") .sessionId}}<p>{{tr "Check the first request in thread"}} {{.sessionId}}{{tr ". No second launch was attempted."}}</p>
+{{if and (eq .detail "uncertain") .sessionId}}<p>{{tr "Check the first request in thread"}} {{index $.names .sessionId}}{{tr ". No second launch was attempted."}}</p>
 <form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><input type="hidden" name="reference" value="{{.sessionId}}"><select name="outcome" required><option value="">{{tr "Verification result"}}</option><option value="started">{{tr "First request started"}}</option><option value="abandon">{{tr "Release reservation without restarting"}}</option></select><button>{{tr "Confirm"}}</button></form>
 {{else if .canReconcile}}<details><summary>{{tr "Verify launch manually"}}</summary>
 <form hx-post="/v1/actions/reconcileLaunch"><input type="hidden" name="operationId" value="{{.operationId}}"><label>{{tr "Session ID"}}<input name="reference" required></label><input type="hidden" name="outcome" value="found"><button>{{tr "Wait for this session to connect"}}</button></form>
@@ -28,9 +28,17 @@
 <form hx-post="/v1/actions/startDispatcher"><label>{{tr "Name"}}<input type="text" name="name" required></label><label>{{tr "Working directory"}}<input type="text" name="cwd" required></label>{{template "hostSelect" .}}<button class="primary">{{tr "Start"}}</button></form></details>{{else}}<p>{{tr "No launch environments are available in this panel."}}</p>{{end}}
 {{range .sessions}}{{if or (not $.filter.sessionId) (eq .sessionId $.filter.sessionId)}}
 <article class="card"><div class="row"><strong>{{or .name .sessionId}}</strong><span class="tag">{{label .role}} · {{label .state}}</span></div>
-<p>{{.cwd}}</p><small>{{.sessionId}} · {{.lastSeen}}</small>
-{{if .owner}}<p>{{tr "Dispatcher —"}} {{.owner}}</p>{{end}}
+<p>{{.cwd}}</p><small>{{.lastSeen}}</small>
+{{if .canRename}}<details id="rename-{{.sessionId}}"><summary>{{tr "Rename"}}</summary>
+<form class="rename" hx-post="/v1/actions/renameSession"><input type="hidden" name="sessionId" value="{{.sessionId}}">
+<label>{{tr "Name in Codex"}}<input type="text" name="name" value="{{.name}}" required maxlength="128"></label>
+<button class="primary">{{tr "Save name"}}</button><button type="reset">{{tr "Cancel"}}</button></form></details>{{end}}
+<details id="details-{{.sessionId}}"><summary>{{tr "Session details"}}</summary>
+<label>{{tr "Session ID"}}<input type="text" readonly value="{{.sessionId}}"></label><button type="button" data-copy-id="{{.sessionId}}">{{tr "Copy ID"}}</button>
+
 {{if .host}}<p>{{.host}}{{with .hostRef}} · {{.}}{{end}}</p>{{end}}
+</details>
+{{if .owner}}<p>{{tr "Dispatcher —"}} {{index $.names .owner}}</p>{{end}}
 {{if .focusable}}<form hx-post="/v1/actions/focusSession"><input type="hidden" name="sessionId" value="{{.sessionId}}"><button>{{tr "Open session"}}</button></form>{{end}}
 <nav><a href="?section=questions&sessionId={{.sessionId}}">{{tr "Questions"}}</a><a href="?section=assignments&sessionId={{.sessionId}}">{{tr "Assignments"}}</a></nav>
 {{$sid:=.sessionId}}
@@ -45,7 +53,7 @@
 <details id="bind-{{$sid}}"><summary>{{tr "Dispatcher connection"}}</summary>
 {{if $.dispatchers}}<form hx-post="/v1/actions/grant">
 <input type="hidden" name="workerId" value="{{$sid}}">
-<label>{{tr "Dispatcher"}}<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+<label>{{tr "Dispatcher"}}<select name="dispatcherId">{{range $.dispatchers}}<option value="{{.}}">{{index $.names .}}</option>{{end}}</select></label>
 <label>{{tr "Duration"}}<select name="mode"><option value="once">{{tr "One assignment"}}</option><option value="pinned">{{tr "Pin until detached"}}</option></select></label>
 <label>{{tr "Assignment ID"}}<input type="text" name="assignmentId" required></label>
 <button>{{tr "Connect"}}</button></form>{{end}}
@@ -54,7 +62,7 @@
 {{end}}{{end}}</details>{{end}}
 </article>{{end}}{{else}}<div class="card">{{tr "No open sessions."}}</div>{{end}}
 {{if .deliveries}}<details class="card" id="deliveries"><summary>{{tr "Notification delivery"}}</summary>
-{{range .deliveries}}<div class="entry"><b>{{label .state}}</b> · {{.threadId}}<p>{{.subject}} · {{.objectId}} {{tr "· revision"}} {{.revision}}</p>
+{{range .deliveries}}<div class="entry"><b>{{label .state}}</b> · {{index $.names .threadId}}<p>{{.subject}} · {{.objectId}} {{tr "· revision"}} {{.revision}}</p>
 {{if or (eq .state "failed") (eq .state "uncertain") (eq .state "queued")}}<form hx-post="/v1/actions/retry"><input type="hidden" name="messageId" value="{{.messageId}}"><button>{{tr "Retry delivery"}}</button></form>{{end}}</div>{{end}}{{if .noticeCursor}}<a href="?section=sessions&noticeCursor={{.noticeCursor}}">{{tr "More notifications →"}}</a>{{end}}</details>{{end}}
 <h2>{{tr "Assignments"}}</h2>{{end}}
 
@@ -64,12 +72,12 @@
 <div class="row"><span class="tag">{{label .stage}}</span>{{if .reason}}<span class="warning">{{label .reason}}</span>{{end}}
 {{if .due}}<span>{{if overdue .stage .due}}<b class="warning">{{tr "Overdue"}}</b>{{end}} {{tr "Report due"}} {{when .due}}</span>{{end}}</div>
 <h2>{{or .title .task}}</h2><p>{{.task}}</p>
-<small>{{.dispatcherId}} → {{or .workerName .workerId (tr "Worker has not connected yet")}}</small>
+<small>{{with .dispatcherId}}{{index $.names .}}{{end}} → {{if .workerId}}{{index $.names .workerId}}{{else}}{{or .workerName (tr "Worker has not connected yet")}}{{end}}</small>
 <div class="entry"><b>{{tr "Criterion · revision"}} {{.termsVersion}}</b><p>{{.criterion}}</p>{{tr "Limitations —"}} {{.constraints}}</div>
-<div class="entry">{{.note}}<p>{{.actor}} · {{when .created}}</p></div>
+<div class="entry">{{.note}}<p>{{with .actor}}{{index $.names .}}{{end}} · {{when .created}}</p></div>
 {{if .questionId}}<a href="?section=questions&questionId={{.questionId}}">{{tr "View question →"}}</a>{{end}}
 <details id="reports-{{.assignmentId}}"><summary>{{tr "All changes ·"}} {{len .history}}</summary>
-{{range .history}}<div class="entry"><small>{{when .created}} · {{.actor}}</small><div>{{label .stage}} {{tr "· Terms"}} {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
+{{range .history}}<div class="entry"><small>{{when .created}} · {{with .actor}}{{index $.names .}}{{end}}</small><div>{{label .stage}} {{tr "· Terms"}} {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
 {{if active .stage}}
 <details id="edit-{{.assignmentId}}"><summary>{{tr "Edit terms"}}</summary>
 <form hx-post="/v1/actions/amend">{{template "assignmentFields" .}}

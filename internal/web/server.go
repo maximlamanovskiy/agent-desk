@@ -22,18 +22,22 @@ type login struct {
 }
 
 type Server struct {
-	call     func(context.Context, contract.Command) (contract.Result, error)
-	mux      *http.ServeMux
-	mu       sync.Mutex
-	codes    map[string]time.Time
-	sessions map[string]login
-	cookie   string
-	version  uint64
-	changed  chan struct{}
+	LocalNames           func(context.Context, []string) (map[string]string, error)
+	CanRename, SyncNames bool
+	names                nameCache
+	call                 func(context.Context, contract.Command) (contract.Result, error)
+	mux                  *http.ServeMux
+	mu                   sync.Mutex
+	codes                map[string]time.Time
+	sessions             map[string]login
+	cookie               string
+	version              uint64
+	changed              chan struct{}
 }
 
 func New(call func(context.Context, contract.Command) (contract.Result, error)) *Server {
 	s := &Server{call: call, mux: http.NewServeMux(), codes: map[string]time.Time{}, sessions: map[string]login{}, cookie: "desk_" + rand.Text(), version: 1, changed: make(chan struct{})}
+	s.names = nameCache{titles: map[string]string{}, pending: make(chan struct{}, 1)}
 	s.mux.Handle("GET /assets/", http.FileServerFS(files))
 	s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { render(w, "index", nil) })
 	s.mux.HandleFunc("POST /v1/session", s.exchange)

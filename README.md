@@ -88,6 +88,8 @@ Add `~/.local/bin` to the `PATH` for your graphical session and Codex. After sta
 
 The default profile is in `$XDG_DATA_HOME/agent-desk` or `~/.local/share/agent-desk`. The `AGENT_DESK_PROFILE` variable takes precedence. The client, plugin and service must use the same path. To start the service manually without systemd, run `agent-desk serve`.
 
+In **Sessions**, use **Rename** to update the thread title in Codex. The panel checks for external title changes every 10 seconds while open. It uses the Codex title or agent nickname, then the launch name, then the project and a short ID. Open **Session details** to copy the full ID. Synchronization requires a validated personal or isolated Codex profile and is disabled in simulation mode. Read-only panels cannot rename threads.
+
 Thread creation and notification delivery are off by default. To enable them in a personal profile, first configure the Codex CLI, plugin and hooks. Then set these variables before you generate the service file.
 
 ```sh

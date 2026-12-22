@@ -3,6 +3,7 @@ package main
 import (
 	"agent-desk/internal/codex"
 	"agent-desk/internal/composition"
+	"agent-desk/internal/hosts/desktop"
 	"agent-desk/internal/messaging"
 	"agent-desk/internal/sessions"
 	"agent-desk/internal/storage"
@@ -44,11 +45,25 @@ func serve(ctx context.Context, dir string, s socket) error {
 	}
 	defer listener.Close()
 	desk := &composition.Desk{Runtime: runtimeHosts(), RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
-	ui := web.New(desk.Call)
+	ui := panelServer(desk)
 	desk.Refresh = ui.Refresh
 	h := handler{desk: desk, ui: ui, address: "http://" + listener.Addr().String()}
 	return h.start(ctx, rpc, listener)
 }
+
+func panelServer(desk *composition.Desk) *web.Server {
+	ui := web.New(desk.Call)
+	ui.LocalNames = func(ctx context.Context, ids []string) (map[string]string, error) {
+		return sessions.ThreadNames(ctx, desk.DB, ids)
+	}
+	ui.SyncNames = desk.Runtime.Agent.ValidateProfile() == nil && os.Getenv("AGENT_DESK_LAUNCH") != "dry"
+	ui.CanRename = ui.SyncNames && !desk.ReadOnly
+	if ui.CanRename {
+		desk.RenameThread = desktop.Host{}.RenameThread
+	}
+	return ui
+}
+
 func (h handler) start(ctx context.Context, rpc, listener net.Listener) error {
 	var err error
 	db := h.desk.DB
@@ -83,6 +98,9 @@ func (h handler) listen(ctx context.Context, rpc, listener net.Listener) error {
 	defer func() { cancel(); _ = rpc.Close(); _ = server.Close(); wg.Wait() }()
 	wg.Go(func() { finished <- server.Serve(listener) })
 	wg.Go(func() { finished <- h.accept(ctx, rpc) })
+	if h.ui.SyncNames {
+		wg.Go(func() { h.ui.WatchNames(ctx, desktop.Host{}.ThreadNames) })
+	}
 	if !h.desk.ReadOnly {
 		wg.Go(func() { h.jobs(ctx, h.desk.DB) })
 	}

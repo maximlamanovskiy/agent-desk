@@ -82,7 +82,7 @@ func (s *Server) read(ctx context.Context, section string, f map[string]string) 
 		page["deliveries"] = notices["messages"]
 		page["noticeCursor"] = notices["cursor"]
 	}
-	return page, nil
+	return page, s.populateNames(ctx, page)
 }
 
 func active(stage string) bool {
