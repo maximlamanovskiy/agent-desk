@@ -7,6 +7,8 @@ const network=byId("network")
 const feedback=byId("feedback")
 const dirty=new Set()
 const locations=new Map()
+const trees=new Map()
+const treeKey=()=>new URLSearchParams(current).get("treeCursor")||""
 let csrf="", source, last="", sequence=0, version=0, writes=0, requested=0
 
 let current=location.search
@@ -16,21 +18,31 @@ function warn(message){
  feedback.setAttribute("role","alert")
  feedback.textContent=message
 }
-function remember(){
+function snapshot(panel){
  const details={}
- for(const d of screenNode.querySelectorAll("details[id]"))details[d.id]=d.open
+ for(const d of panel.querySelectorAll("details[id]"))details[d.id]=d.open
+ return {details,top:panel.scrollTop}
+}
+function remember(){
+ trees.set(treeKey(),snapshot(screenNode.querySelector("aside")))
  const focused=document.activeElement
- locations.set(current,{details,y:scrollY,id:focused.id,url:focused.getAttribute("href")})
+ locations.set(current,{...snapshot(screenNode.querySelector("main")),y:scrollY,id:focused.id,url:focused.getAttribute("href")})
+}
+function restorePanel(panel,state){
+ if(!state)return
+ for(const [id,open] of Object.entries(state.details)){
+  const d=byId(id)
+  if(d)d.open=open
+ }
+ panel.scrollTop=state.top
 }
 function recover(){
  const state=locations.get(current)
+ restorePanel(screenNode.querySelector("aside"),trees.get(treeKey()))
+ restorePanel(screenNode.querySelector("main"),state)
  if(state){
- for(const [id,open] of Object.entries(state.details)){
- const d=byId(id)
- if(d)d.open=open
- }
- const el=byId(state.id)||Array.from(screenNode.querySelectorAll("a")).find(a=>a.getAttribute("href")===state.url)
- el?.focus({preventScroll:true})
+  const el=byId(state.id)||Array.from(screenNode.querySelectorAll("a")).find(a=>a.getAttribute("href")===state.url)
+  el?.focus({preventScroll:true})
  }
  scrollTo(0,state?.y||0)
 }
@@ -76,13 +88,24 @@ async function load(){
  network.textContent=tr("Updated at ","Обновлено в ")+last
  }catch{network.textContent=tr("Disconnected. Last update ","Нет связи. Последнее обновление ")+last}
 }
-function leave(){
- if(dirty.size&&!confirm(tr("Discard unsaved edits and continue?","Несохранённый ввод исчезнет. Продолжить?")))return false
+function confirmEdit(prompt,action){
+ const dialog=byId("confirm-edit")
+ if(dialog.open)return false
+ byId("edit-prompt").textContent=prompt
+ dialog.querySelector("[value=continue]").textContent=action
+ dialog.returnValue=""
+ dialog.showModal()
+ return new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue==="continue"),{once:true}))
+}
+async function leave(){
+ if(writes)return false
+ if(dirty.size&&!await confirmEdit(tr("Discard unsaved edits on this page?","Удалить несохранённые изменения на странице?"),tr("Discard and continue","Удалить и продолжить")))return false
  dirty.clear()
+ feedback.replaceChildren()
  return true
 }
-byId("language").onclick=()=>{
- if(writes||!leave())return
+byId("language").onclick=async()=>{
+ if(!await leave())return
  document.cookie="agent_desk_language="+(language==="en"?"ru":"en")+"; Path=/; Max-Age=31536000; SameSite=Strict"
  location.reload()
 }
@@ -114,22 +137,28 @@ async function start(){
  }catch{network.textContent=tr("Disconnected. Reopen Agent Desk.","Нет связи. Откройте Agent Desk заново.")}
 }
 
+function hasEdits(form){
+ if(!form.matches(".compose,.chat"))return true
+ const {text,correction}=form.elements
+ if(correction?.checked)return true
+ return text.defaultValue ? text.value!==text.defaultValue : !!text.value.trim()
+}
 document.addEventListener("input",e=>{
  const form=e.target.form
  if(!form)return
- dirty.add(form)
+ if(hasEdits(form))dirty.add(form)
+ else dirty.delete(form)
  delete form.dataset.request
  if(form.matches(".compose"))delete form.closest("article").querySelector(".draft").dataset.request
  if(e.target.name==="mode")form.elements.assignmentId.disabled=e.target.value==="pinned"
 })
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
  const a=e.target.closest("a")
  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
  e.preventDefault()
- if(!leave())return
+ if(!await leave())return
  const destination=new URL(a.href)
  history.pushState(null,"",destination.href)
- feedback.replaceChildren()
  load()
  }
  const btn=e.target.closest("button")
@@ -139,15 +168,20 @@ document.addEventListener("click",e=>{
  const details=btn.closest("article").querySelector("details")
  const t=details.querySelector(".compose textarea")
  const value=btn.dataset.option??btn.form.elements.text.value
- if(t.value&&t.value!==value&&!confirm(tr("Replace the text in the answer field?","Заменить текст в поле ответа?")))return
+ if(t.value.trim()&&t.value!==value&&!await confirmEdit(tr("Replace the text in the answer field?","Заменить текст в поле ответа?"),tr("Replace","Заменить")))return
  details.open=true
  t.value=value
  t.dispatchEvent(new Event("input",{bubbles:true}))
  t.focus()
  }
 })
-byId("refresh").onclick=()=>{if(leave()){if(csrf)connect();else start()}}
-window.onpopstate=()=>{if(leave())load();else history.pushState(null,"",location.pathname+current)}
+byId("refresh").onclick=async()=>{
+ if(!await leave())return
+ if(!csrf){start();return}
+ load()
+ if(source?.readyState!==EventSource.OPEN)connect()
+}
+window.onpopstate=async()=>{if(await leave())load();else history.pushState(null,"",location.pathname+current)}
 window.onbeforeunload=e=>{if(dirty.size){e.preventDefault();e.returnValue=true}}
 
 async function compare(form){
@@ -167,6 +201,12 @@ async function compare(form){
 }
 document.addEventListener("htmx:configRequest",e=>{
  const form=e.detail.elt
+ if(form.matches(".compose,.chat")&&!form.elements.text.value.trim()){
+ e.preventDefault()
+ warn(tr("Enter an answer before sending.","Введите ответ перед отправкой."))
+ form.elements.text.focus()
+ return
+ }
  form.dataset.request ||=crypto.randomUUID()
  e.detail.parameters.requestId=form.dataset.request
  const host=form.elements.namedItem("host")

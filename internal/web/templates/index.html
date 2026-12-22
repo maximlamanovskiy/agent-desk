@@ -7,6 +7,8 @@
 </head><body hx-target="#feedback">
 <div class="bar"><span id="network" role="status">{{tr "Connecting…"}}</span><button id="refresh" type="button">{{tr "Refresh"}}</button><button type="button" id="language">{{if eq language "en"}}<span lang="ru">Русский</span>{{else}}<span lang="en">English</span>{{end}}</button></div>
 <div id="feedback" aria-live="polite"></div><div id="screen"></div>
+<dialog id="confirm-edit" aria-labelledby="edit-prompt"><h2 id="edit-prompt"></h2>
+<form method="dialog"><button autofocus>{{tr "Cancel"}}</button> <button value="continue"></button></form></dialog>
 <dialog id="conflict"><h2>{{tr "Server version"}}</h2><p>{{tr "Your edits are still in the form. Copy any text you need before refreshing."}}</p><div id="current"></div><form method="dialog"><button>{{tr "Return to form"}}</button></form></dialog>
 </body></html>{{end}}
 
