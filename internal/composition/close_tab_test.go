@@ -329,3 +329,29 @@ func TestSavedRouteSelectsCloser(t *testing.T) {
 		t.Fatal("unrelated host received close")
 	}
 }
+
+func TestWaitingTabClosesOnlyAfterFinalDecision(t *testing.T) {
+	t.Parallel()
+	for _, decision := range []string{"accepted", "cancel"} {
+		t.Run(decision, func(t *testing.T) {
+			t.Parallel()
+			f := newTab(t)
+			f.report("4", "review")
+			f.observe("Stop", "work", "")
+			f.call("d", "review", map[string]string{"assignmentId": "job", "expectedRevision": "5", "decision": "awaiting_decision", "note": "Check next step"})
+			f.restart()
+			f.tick(0)
+			if decision == "cancel" {
+				f.call("user", "cancel", map[string]string{"assignmentId": "job", "expectedRevision": "6", "note": "Stop"})
+				f.notice("cancel")
+				f.tick(0)
+				f.report("7", "cancelled")
+			} else {
+				f.call("d", "review", map[string]string{"assignmentId": "job", "expectedRevision": "6", "decision": "accepted", "note": "No further work"})
+				f.notice(decision)
+			}
+			f.observe("Stop", decision, "")
+			f.tick(1)
+		})
+	}
+}

@@ -47,7 +47,7 @@ func TestAssignmentAcrossRestart(t *testing.T) {
 	r.contains("sessions", "Thread")
 	r.contains("sessions", "Other")
 	r.post("grant", url.Values{"dispatcherId": {dispatcher}, "workerId": {worker}, "assignmentId": {"a"}, "mode": {"once"}})
-	a := r.mcp(dispatcher, "create_assignment", fields{"taskId": "t", "assignmentId": "a", "workerId": worker, "task": "Build", "criterion": "screens", "constraints": "local"})
+	a := r.mcp(dispatcher, "create_assignment", fields{"taskId": "t", "maxParallel": 1, "assignmentId": "a", "workerId": worker, "task": "Build", "criterion": "screens", "constraints": "local"})
 	notice := r.message(worker, "assign")
 	if len(r.mcp(other, "pending", fields{})["messages"].([]any)) != 0 {
 		t.Fatal("wrong dispatcher received notification")
@@ -61,12 +61,17 @@ func TestAssignmentAcrossRestart(t *testing.T) {
 	r.post("draft", form)
 	r.contains("questions", "Include screenshots?")
 	stop()
-	r.start()
+	stop = r.start()
 	r.contains("questions", ">No</textarea>")
 	form.Set("draftRevision", "1")
 	r.post("answer", form)
 	r.resolve(worker)
-	r.review(dispatcher, worker, a)
+	held := r.review(dispatcher, worker, a)
+	stop()
+	r.start()
+	r.waiting(dispatcher, worker, held)
+	next := r.proceed(dispatcher, other, held)
+	r.finish(dispatcher, worker, next)
 	r.contains("assignments", "no screenshots")
 	r.contains("sessions", "Thread")
 	r.contains("settings", "Technical event retention")
@@ -109,7 +114,7 @@ func (r *rehearsal) resolve(worker string) {
 	r.contains("history", "No screenshots")
 }
 
-func (r *rehearsal) review(dispatcher, worker string, a fields) {
+func (r *rehearsal) review(dispatcher, worker string, a fields) fields {
 	r.Helper()
 	amend := r.mcp(worker, "amend_assignment", fields{"assignmentId": "a", "task": "Build", "criterion": "no screenshots", "constraints": "local", "note": "change", "expectedRevision": a["revision"]})
 	report := r.mcp(worker, "update_assignment", fields{"assignmentId": "a", "status": "review", "note": "checked", "expectedRevision": amend["revision"]})
@@ -126,11 +131,74 @@ func (r *rehearsal) review(dispatcher, worker string, a fields) {
 	if current["criterion"] != "no screenshots" || current["revision"] != report["revision"] {
 		r.Fatal("outdated review")
 	}
+	return r.mcp(dispatcher, "review_assignment", fields{"assignmentId": "a", "decision": "awaiting_decision", "note": "Approve packaging?", "expectedRevision": current["revision"]})
+}
+
+func (r *rehearsal) noAssignmentNotice(worker string) {
+	r.Helper()
+	for _, v := range r.mcp(worker, "pending", fields{})["messages"].([]any) {
+		if v.(fields)["objectId"] == "a" {
+			r.Fatal("unexpected assignment notice", v)
+		}
+	}
+}
+
+func (r *rehearsal) waiting(d, w string, held fields) {
+	r.Helper()
+	a := r.mcp(w, "list_assignments", fields{})["assignments"].([]any)[0].(fields)
+	if a["stage"] != "awaiting_decision" || a["workerId"] != w || a["dispatcherId"] != d || a["revision"] != held["revision"] {
+		r.Fatal("lost waiting assignment")
+	}
+	r.noAssignmentNotice(w)
+	r.reject(d, "create_assignment", fields{"taskId": "t", "assignmentId": "extra", "task": "Check", "criterion": "done", "constraints": "local", "cwd": r.root}, "capacity_reached")
+	r.reject(d, "resume_assignment", fields{"assignmentId": "a", "expectedRevision": a["revision"], "note": "retry"}, "invalid_transition")
+	r.waitingPanel()
+}
+
+func (r *rehearsal) waitingPanel() {
+	r.Helper()
+	panel := r.httpCall("/v1/view/assignments", nil)
+	if !strings.Contains(panel, "Awaiting decision") || !strings.Contains(panel, "/actions/cancel") || strings.Contains(panel, "/actions/transfer") || strings.Contains(panel, "/actions/amend") {
+		r.Fatal("incorrect waiting controls")
+	}
+	r.post("setLanguage", url.Values{"language": {"ru"}})
+	r.contains("assignments", "Ожидает решения")
+	r.post("setLanguage", url.Values{"language": {"en"}})
+}
+
+func (r *rehearsal) proceed(d, other string, held fields) fields {
+	r.Helper()
+	args := fields{"assignmentId": "a", "task": "Package", "constraints": "local only", "criterion": "archive", "note": "User approved packaging", "expectedRevision": held["revision"]}
+	r.reject(other, "continue_assignment", args, "forbidden")
+	r.reject(d, "continue_assignment", fields{"assignmentId": "a", "task": held["task"], "criterion": held["criterion"], "constraints": held["constraints"], "note": "No changes", "expectedRevision": held["revision"]}, "invalid_transition")
+	next := r.mcp(d, "continue_assignment", args)
+	if !reflect.DeepEqual(next, r.mcp(d, "continue_assignment", args)) {
+		r.Fatal("continuation retry changed the result")
+	}
+	args["note"] = "stale"
+	r.reject(d, "continue_assignment", args, "stale_revision")
+	if next["stage"] != "working" || next["termsVersion"] != float64(3) || next["workerId"] != held["workerId"] {
+		r.Fatal("wrong continuation")
+	}
+	r.contains("assignments", "User approved packaging")
+	return next
+}
+
+func (r *rehearsal) finish(dispatcher, worker string, next fields) {
+	r.Helper()
+	msg := r.message(worker, "continue")
+	if msg["revision"] != next["revision"] || msg["objectId"] != "a" || msg["sender"] != dispatcher {
+		r.Fatal("wrong continuation notice")
+	}
+	r.mcp(worker, "acknowledge", fields{"messageId": msg["messageId"]})
+	r.noAssignmentNotice(worker)
+	current := r.mcp(worker, "update_assignment", fields{"assignmentId": "a", "status": "review", "note": "archive ready", "expectedRevision": next["revision"]})
 	args := fields{"assignmentId": "a", "decision": "accepted", "note": "ok", "expectedRevision": current["revision"]}
 	result := r.mcp(dispatcher, "review_assignment", args)
 	if result["stage"] != "accepted" || !reflect.DeepEqual(result, r.mcp(dispatcher, "review_assignment", args)) {
 		r.Fatal("acceptance retry changed the result")
 	}
+	r.reject(dispatcher, "continue_assignment", fields{"assignmentId": "a", "task": "Publish", "criterion": "release", "constraints": "private", "note": "too late", "expectedRevision": result["revision"]}, "invalid_transition")
 }
 
 func received(messages []any, id any) bool {

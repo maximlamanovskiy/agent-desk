@@ -161,6 +161,8 @@ var russian = map[string]string{
 	"Ready for handoff":                       "К передаче",
 	"Delivered":                               "Передано",
 	"In progress":                             "В работе",
+	"Awaiting decision":                       "Ожидает решения",
+	"Cancel assignment":                       "Отменить поручение",
 	"In review":                               "На проверке",
 	"Accepted":                                "Принято",
 	"Cancelled":                               "Отменено",

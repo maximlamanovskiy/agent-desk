@@ -88,13 +88,16 @@
 <details id="reports-{{.assignmentId}}"><summary>{{tr "All changes ·"}} {{len .history}}</summary>
 {{range .history}}<div class="entry"><small>{{when .created}} · {{with .actor}}{{index $.names .}}{{end}}</small><div>{{label .stage}} {{tr "· Terms"}} {{.termsVersion}}</div><p>{{.task}} · {{.criterion}} · {{.constraints}}</p>{{.note}}</div>{{end}}</details>
 {{if active .stage}}
+{{if ne .stage "awaiting_decision"}}
 <details id="edit-{{.assignmentId}}"><summary>{{tr "Edit terms"}}</summary>
 <form hx-post="/v1/actions/amend">{{template "assignmentFields" .}}
 <label>{{tr "Task"}}<textarea name="task" required>{{.task}}</textarea></label>
 <label>{{tr "Criterion"}}<textarea name="criterion" required>{{.criterion}}</textarea></label>
 <label>{{tr "Constraints"}}<textarea name="constraints" required>{{.constraints}}</textarea></label>
 <label>{{tr "Reason"}}<input type="text" name="note" required></label><button>{{tr "Send changes"}}</button></form></details>
-<details id="cancel-{{.assignmentId}}"><summary>{{tr "Transfer or cancel"}}</summary>
+{{end}}
+<details id="cancel-{{.assignmentId}}"><summary>{{if eq .stage "awaiting_decision"}}{{tr "Cancel assignment"}}{{else}}{{tr "Transfer or cancel"}}{{end}}</summary>
+{{if ne .stage "awaiting_decision"}}
 {{if .resumeRequested}}
 <form hx-post="/v1/actions/replace">{{template "assignmentFields" .}}
 <p>{{.workerId}}</p>
@@ -104,6 +107,7 @@
 {{end}}
 <p>{{tr "Before a transfer, select Allow once in the new worker’s Dispatcher connection settings."}}</p>
 <form hx-post="/v1/actions/transfer">{{template "assignmentFields" .}}<label>{{tr "New worker"}}<select name="workerId" required><option value=""></option>{{range $.sessions}}{{if ne .role "dispatcher"}}<option value="{{.sessionId}}">{{.name}} · {{.sessionId}}</option>{{end}}{{end}}</select></label><button>{{tr "Request transfer"}}</button></form>
+{{end}}
 <form hx-post="/v1/actions/cancel">{{template "assignmentFields" .}}<label>{{tr "Reason for cancellation"}}<input type="text" name="note" required></label><button class="danger">{{tr "Request cancellation"}}</button></form></details>
 {{end}}</article>
 {{else}}<div class="card">{{if .filter.sessionId}}{{tr "This thread has no assignments."}}{{else}}{{tr "No assignments yet."}}{{end}}</div>{{end}}{{end}}

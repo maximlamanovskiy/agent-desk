@@ -35,15 +35,16 @@ CREATE VIEW IF NOT EXISTS assignment_latest AS
 `
 
 const (
-	reserved   = "reserved"
-	prepared   = "prepared"
-	delivered  = "delivered"
-	working    = "working"
-	review     = "review"
-	accepted   = "accepted"
-	cancelling = "cancelling"
-	cancelled  = "cancelled"
-	failed     = "failed"
+	reserved         = "reserved"
+	prepared         = "prepared"
+	delivered        = "delivered"
+	working          = "working"
+	review           = "review"
+	awaitingDecision = "awaiting_decision"
+	accepted         = "accepted"
+	cancelling       = "cancelling"
+	cancelled        = "cancelled"
+	failed           = "failed"
 )
 
 func Apply(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {

@@ -62,6 +62,7 @@ func authorize(a models.Assignment, c contract.Command) error {
 		"amend":    c.Actor == a.Worker || c.Actor == "user",
 		"report":   c.Actor == a.Worker || c.Actor == a.Successor,
 		"review":   c.Actor == a.Dispatcher,
+		"continue": c.Actor == a.Dispatcher,
 		"transfer": c.Actor == a.Dispatcher || c.Actor == "user",
 		"cancel":   c.Actor == a.Dispatcher || c.Actor == "user",
 	}
@@ -71,8 +72,17 @@ func authorize(a models.Assignment, c contract.Command) error {
 	if strconv.Itoa(a.Revision) != c.Fields["expectedRevision"] {
 		return contract.Fail("stale_revision")
 	}
-	switch a.Stage {
+	return validateStage(a.Stage, c)
+}
+
+func validateStage(stage string, c contract.Command) error {
+	switch stage {
 	case accepted, cancelled, failed:
+		return contract.Fail("invalid_transition")
+	case awaitingDecision:
+		if c.Op == "cancel" || c.Op == "continue" || (c.Op == "review" && c.Fields["decision"] == accepted) {
+			return nil
+		}
 		return contract.Fail("invalid_transition")
 	}
 	return nil
@@ -105,15 +115,20 @@ func change(a models.Assignment, c contract.Command) (models.Assignment, string,
 	case "transfer":
 		a.Successor = f["workerId"]
 		return a, a.Successor, nil
+	case "continue":
+		if a.Stage != awaitingDecision {
+			return a, "", contract.Fail("invalid_transition")
+		}
+		return amend(a, f, a.Worker)
 	case "amend":
-		return amend(a, f)
+		return amend(a, f, a.Dispatcher)
 	case "review":
 		return decide(a, f)
 	}
 	return a, "", contract.Fail("invalid_transition")
 }
 
-func amend(a models.Assignment, f map[string]string) (models.Assignment, string, error) {
+func amend(a models.Assignment, f map[string]string, target string) (models.Assignment, string, error) {
 	if !required(f, "task", "constraints", "criterion", "note") {
 		return a, "", contract.Fail("invalid_request")
 	}
@@ -122,22 +137,26 @@ func amend(a models.Assignment, f map[string]string) (models.Assignment, string,
 	}
 	a.TermsVersion++
 	a.Task, a.Constraints, a.Criterion = f["task"], f["constraints"], f["criterion"]
-	if a.Stage == review {
+	if a.Stage == review || a.Stage == awaitingDecision {
 		a.Stage = working
 	}
-	return a, a.Dispatcher, nil
+	return a, target, nil
 }
 
 func decide(a models.Assignment, f map[string]string) (models.Assignment, string, error) {
-	if a.Stage != review {
+	if a.Stage != review && a.Stage != awaitingDecision {
 		return a, "", contract.Fail("invalid_transition")
 	}
 	switch f["decision"] {
 	case accepted:
 		a.Stage = accepted
-	case "returned":
+	case awaitingDecision, "returned":
 		if !required(f, "note") {
 			return a, "", contract.Fail("invalid_request")
+		}
+		if f["decision"] == awaitingDecision {
+			a.Stage, a.Due, a.QuestionID = awaitingDecision, "", ""
+			return a, "", nil
 		}
 		a.Stage = working
 	default:

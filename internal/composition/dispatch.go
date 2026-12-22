@@ -18,7 +18,7 @@ func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (co
 	case "status":
 		return contract.Result{"version": "1", "available": true}, nil
 
-	case "assignments", "grant", "pin", "detach", "assign", "resume", "replace", "report", "transfer", "amend", "cancel", "review":
+	case "assignments", "grant", "pin", "detach", "assign", "resume", "replace", "report", "transfer", "amend", "cancel", "review", "continue":
 		return d.assignment(ctx, tx, c)
 	case "receipts", "pending", "deliveries", "acknowledge", "retry":
 		return messaging.Apply(ctx, tx, c)

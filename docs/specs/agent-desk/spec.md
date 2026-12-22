@@ -84,7 +84,7 @@ If work is interrupted, the dispatcher first requests a resume in the same sessi
 
 <a id="c3-5"></a>
 
-**3.5.** The dispatcher accepts the result under the current terms or returns it for rework with a reason. Agent Desk rejects acceptance based on outdated terms.
+**3.5.** The dispatcher accepts the result under the current terms or returns it for rework with a reason. Agent Desk rejects acceptance based on outdated terms. After checking an intermediate result, the dispatcher can select “Awaiting decision”. The same worker keeps the assignment and its slot without new work or automatic tab closure. After the user decides, the dispatcher can accept the result as final or send the next approved task, constraints and criterion to the same worker. History retains both versions. Cancellation remains available.
 
 <a id="group-4"></a>
 

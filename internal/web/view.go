@@ -105,7 +105,7 @@ func label(key string) string {
 	labels := map[string]string{
 		"sessions": "Sessions", "questions": "Questions", "assignments": "Assignments", "history": "History", "settings": "Settings",
 		"blocking": "Blocking", "decision": "Decision needed", "later": "Can wait",
-		"reserved": "Launching", "prepared": "Ready for handoff", "delivered": "Delivered", "working": "In progress", "review": "In review", "accepted": "Accepted", "cancelling": "Cancelling", "cancelled": "Cancelled", "failed": "Failed",
+		"reserved": "Launching", "prepared": "Ready for handoff", "delivered": "Delivered", "working": "In progress", "review": "In review", "awaiting_decision": "Awaiting decision", "accepted": "Accepted", "cancelling": "Cancelling", "cancelled": "Cancelled", "failed": "Failed",
 		"blocked": "Blocked", "question": "Awaiting answer", "agent": "Agent", "chat": "Chat", "panel": "Panel", "legacy": "Imported", "user": "User",
 		"received": "Received", "pending": "Awaiting confirmation", "confirmed": "Received", "connected": "Connected", "disconnected": "Disconnected", "online": "Connected", "offline": "Disconnected", "active": "Active", "idle": "Idle", "running": "Running", "sent": "Sent", "acknowledged": "Received", "queued": "Queued", "ready": "Ready to send", "uncertain": "Delivery unconfirmed", "sending": "Sending", "unknown": "Unconfirmed",
 		"dispatcher": "Dispatcher", "worker": "Worker", "independent": "Independent",

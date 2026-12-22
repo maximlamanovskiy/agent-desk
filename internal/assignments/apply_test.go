@@ -130,3 +130,25 @@ func TestDetachPreservesActiveWorkerUntilAcceptance(t *testing.T) {
 		t.Fatal(d, err)
 	}
 }
+
+func TestWaitingAssignmentRejectsOtherChanges(t *testing.T) {
+	t.Parallel()
+	for _, c := range []contract.Command{
+		command("d", "transfer", "workerId", "next"),
+		command("user", "replace", "stopped", "yes"),
+		command("user", "amend"),
+		command("w", "amend"),
+		command("w", "report", "status", "working"),
+		command("d", "review", "decision", "returned"),
+		command("d", "review", "decision", "awaiting_decision"),
+	} {
+		t.Run(c.Actor+"-"+c.Op+"-"+c.Fields["decision"], func(t *testing.T) {
+			t.Parallel()
+			a := models.Assignment{Stage: awaitingDecision, Worker: "w", Dispatcher: "d", Revision: 6}
+			c.Fields["expectedRevision"] = "6"
+			if err := authorize(a, c); err == nil || err.Error() != "invalid_transition" {
+				t.Fatal(err)
+			}
+		})
+	}
+}
