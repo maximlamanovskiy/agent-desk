@@ -16,10 +16,17 @@ import (
 )
 
 func main() {
-	syscall.Umask(0077)
+	mask := syscall.Umask(0077)
+	if len(os.Args) > 1 && runnerCommand(os.Args[1]) {
+		syscall.Umask(mask)
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if err := run(ctx, os.Args[1:]); err != nil {
+		var exit commandExit
+		if errors.As(err, &exit) {
+			os.Exit(int(exit))
+		}
 		fmt.Fprintln(os.Stderr, "agent-desk:", err)
 		os.Exit(1)
 	}
@@ -27,10 +34,23 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("serve | status | doctor | open [questions|assignments] | overlay [section] | import DIR | mcp | hook | " + serviceCommand)
+		return errors.New("serve | status | doctor | run --resource NAME [--wait] -- COMMAND | open [questions|assignments|resources] | overlay [section] | import DIR | mcp | hook | " + serviceCommand)
 	}
-	root, err := profile()
+	root, err := profilePath()
 	if err != nil {
+		return err
+	}
+	if runnerCommand(args[0]) {
+		jobs, err := resourceRoot(root)
+		if err != nil {
+			return err
+		}
+		return runResource(ctx, jobs, args)
+	}
+	return deskCommand(ctx, root, args)
+}
+func deskCommand(ctx context.Context, root string, args []string) error {
+	if err := prepareDirectory(root); err != nil {
 		return err
 	}
 	client := socket(filepath.Join(root, "desk.sock"))
@@ -44,13 +64,13 @@ func run(ctx context.Context, args []string) error {
 	case serviceCommand:
 		return serviceDefinition(root)
 	default:
-		return adapter(ctx, client, args[0])
+		return adapter(ctx, client, args)
 	}
 }
-func adapter(ctx context.Context, s socket, cmd string) error {
-	switch cmd {
+func adapter(ctx context.Context, s socket, args []string) error {
+	switch args[0] {
 	case "mcp":
-		return codex.MCP(ctx, s.call)
+		return codex.MCP(ctx, s.call, location())
 	case "hook":
 		return codex.HookWithLocation(ctx, s.call, location())
 	case "doctor":
@@ -64,7 +84,7 @@ func adapter(ctx context.Context, s socket, cmd string) error {
 	}
 	return errors.New("unknown command")
 }
-func profile() (string, error) {
+func profilePath() (string, error) {
 	dir := os.Getenv("AGENT_DESK_PROFILE")
 	if dir == "" {
 		home, err := os.UserHomeDir()
@@ -76,17 +96,20 @@ func profile() (string, error) {
 	if !filepath.IsAbs(dir) {
 		return "", errors.New("profile path must be absolute")
 	}
+	return filepath.Clean(dir), nil
+}
+func prepareDirectory(dir string) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
+		return err
 	}
 	info, err := os.Lstat(dir)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !private(info) {
-		return "", errors.New("private profile directory required (0700)")
+		return errors.New("private profile directory required (0700)")
 	}
-	return dir, nil
+	return nil
 }
 func private(info os.FileInfo) bool {
 	return info.IsDir() && info.Mode().Perm()&0077 == 0 && info.Sys().(*syscall.Stat_t).Uid == uint32(os.Getuid())

@@ -4,6 +4,7 @@ import (
 	"agent-desk/internal/contract"
 	"bytes"
 	"context"
+	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
@@ -16,7 +17,7 @@ var pages = map[string]*template.Template{"en": templates("en"), "ru": templates
 func templates(lang string) *template.Template {
 	tr := func(value string) string { return translate(lang, value) }
 	return template.Must(template.New("desk").Funcs(template.FuncMap{
-		"language": func() string { return lang }, "tr": tr,
+		"language": func() string { return lang }, "tr": tr, "elapsed": elapsed,
 		"label": func(key string) string { return tr(label(key)) }, "when": when, "overdue": overdue, "active": active,
 	}).ParseFS(files, "templates/*.html"))
 }
@@ -55,7 +56,7 @@ func (s *Server) view(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) read(ctx context.Context, section string, f map[string]string) (contract.Result, error) {
-	if !slices.Contains([]string{"sessions", "assignments", "questions", "history", "settings"}, section) {
+	if !slices.Contains([]string{"sessions", "assignments", "questions", "history", "resources", "settings"}, section) {
 		return nil, contract.Fail("not_found")
 	}
 	page, err := s.call(ctx, contract.Command{Actor: "user", Op: "sessions", Fields: map[string]string{"cursor": f["treeCursor"]}})
@@ -88,6 +89,10 @@ func (s *Server) read(ctx context.Context, section string, f map[string]string) 
 func active(stage string) bool {
 	return !slices.Contains([]string{"accepted", "cancelled", "failed"}, stage)
 }
+
+func elapsed(seconds int64) string {
+	return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
+}
 func overdue(stage, due string) bool {
 	d, e := time.Parse(time.RFC3339, due)
 	return active(stage) && e == nil && time.Now().After(d)
@@ -103,7 +108,8 @@ func when(value string) string {
 
 func label(key string) string {
 	labels := map[string]string{
-		"sessions": "Sessions", "questions": "Questions", "assignments": "Assignments", "history": "History", "settings": "Settings",
+		"resources": "Resources",
+		"sessions":  "Sessions", "questions": "Questions", "assignments": "Assignments", "history": "History", "settings": "Settings",
 		"blocking": "Blocking", "decision": "Decision needed", "later": "Can wait",
 		"reserved": "Launching", "prepared": "Ready for handoff", "delivered": "Delivered", "working": "In progress", "review": "In review", "awaiting_decision": "Awaiting decision", "accepted": "Accepted", "cancelling": "Cancelling", "cancelled": "Cancelled", "failed": "Failed",
 		"blocked": "Blocked", "question": "Awaiting answer", "agent": "Agent", "chat": "Chat", "panel": "Panel", "legacy": "Imported", "user": "User",
@@ -132,6 +138,8 @@ func sectionCommand(section string, f map[string]string) contract.Command {
 		}
 	case "sessions":
 		cmd.Op = "assignments"
+	case "resources":
+		cmd.Fields = map[string]string{"cursor": f["cursor"]}
 	case "settings":
 		cmd.Op = "storage"
 		cmd.Fields = nil

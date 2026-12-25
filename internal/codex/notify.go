@@ -37,6 +37,6 @@ func (Adapter) Notify(ctx context.Context, target, id string) string {
 }
 
 func noticePrompt(id string) string {
-	return "AGENT_DESK_NOTICE " + id + " · Read pending via MCP. Follow $agent-desk:dispatcher for assignments or $agent-desk:agent-questions for answers. " +
+	return "AGENT_DESK_NOTICE " + id + " · Read pending via MCP. Follow $agent-desk:dispatcher for assignments, $agent-desk:agent-questions for answers or $agent-desk:resources for resourceDone. " +
 		"Check current state and take the next authorized step now, even on redelivery. Skip completed steps. Acknowledge only this ID after processing. Continue without a receipt reply."
 }

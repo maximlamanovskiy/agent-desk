@@ -1,6 +1,22 @@
 package web
 
 var russian = map[string]string{
+	"Resources":                          "Ресурсы",
+	"Create resource":                    "Создать ресурс",
+	"Description (up to 256 characters)": "Описание (до 256 символов)",
+	"Limit":                              "Лимит",
+	"In use":                             "Занято",
+	"Holders":                            "Кто использует ресурс",
+	"Manual hold":                        "Ручной захват",
+	"Prolonged inactivity":               "Долгий простой",
+	"Queue":                              "Очередь",
+	"Save limit":                         "Сохранить лимит",
+	"Delete resource":                    "Удалить ресурс",
+	"No resources yet.":                  "Ресурсов пока нет.",
+	"Limits apply across projects on this machine. Lowering a limit lets current work finish.":                                         "Лимиты действуют для всех проектов на этом компьютере. При снижении лимита текущая работа продолжится.",
+	"Wait until the resource has no holders or queued requests.":                                                                       "Дождитесь, пока ресурс освободится и очередь опустеет.",
+	"Start with a lowercase Latin letter. Use lowercase letters, digits, hyphens and underscores. Existing names keep their settings.": "Начните со строчной латинской буквы. Можно использовать строчные латинские буквы, цифры, дефис и подчёркивание. Если имя уже занято, настройки ресурса сохранятся.",
+
 	"Pinning lets the dispatcher monitor sessions. Each assignment or transfer requires separate permission.": "Закрепление позволяет диспетчеру наблюдать за сессиями. Для каждого поручения или передачи нужно отдельное разрешение.",
 	"Allow once":         "Разрешить один раз",
 	"Pin for monitoring": "Закрепить для наблюдения",

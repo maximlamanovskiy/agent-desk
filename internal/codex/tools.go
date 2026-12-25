@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -13,6 +14,10 @@ type tool struct {
 }
 
 var tools = []tool{
+	{"list_resources", "resources", "List shared resources and check notificationEnabled before using background mode. Follow the cursor until exhausted. Check descriptions before creating a name.", "", "cursor"},
+	{"create_resource", "createResource", "Create a resource with limit one or return the existing resource unchanged. Use a short lowercase name and a description of up to 256 characters.", "name description", "requestId"},
+	{"acquire_resource", "acquireResource", "Try to hold a resource for multi-step work. Give a reason of up to 256 characters. Keep the hold ID when running. If busy, defer work.", "name reason", "requestId"},
+	{"release_resource", "releaseResource", "Release this session's manual hold using its name and hold ID.", "name hold", "requestId"},
 	{"list_independent_sessions", "independent", "List open independent session IDs as the current dispatcher. Follow cursor. The snapshot covers all pages.", "", "cursor"},
 	{"request_independent_pins", "requestPins", "Ask the panel user to pin all sessions in this snapshot to this dispatcher. Use a fresh batchId per user request and reuse it on retry. Does not grant access.", "snapshot batchId", "requestId"},
 	{"receipts", "receipts", "Review delivery state by object and revision. Only received means confirmed.", "", "cursor"},
@@ -40,7 +45,7 @@ func catalog() []any {
 	for _, t := range tools {
 		props := map[string]any{}
 		for _, name := range strings.Fields(t.Required + " " + t.Optional) {
-			props[name] = schema(name)
+			props[name] = t.schema(name)
 		}
 		spec := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
 		if t.Required != "" {
@@ -51,7 +56,11 @@ func catalog() []any {
 	return list
 }
 
-func schema(name string) map[string]any {
+func (t tool) freshRequest() bool {
+	return t.Op == "createResource" || t.Op == "acquireResource"
+}
+
+func (t tool) schema(name string) map[string]any {
 	switch name {
 	case "expectedRevision":
 		return map[string]any{"type": "integer", "minimum": 0}
@@ -60,6 +69,9 @@ func schema(name string) map[string]any {
 	case "options":
 		return map[string]any{"type": "array", "items": map[string]string{"type": "string"}, "minItems": 2, "maxItems": 8, "uniqueItems": true}
 	case "requestId":
+		if t.freshRequest() {
+			return map[string]any{"type": "string", "format": "uuid", "description": "Omit for a new attempt. To replay a specific request, supply the same UUID on the first call and its retries."}
+		}
 		return map[string]any{"type": "string", "format": "uuid", "description": "Omit to generate a stable UUID automatically. Retry with identical arguments."}
 	}
 	return map[string]any{"type": "string"}
@@ -87,12 +99,20 @@ func (t tool) command(actor string, args map[string]json.RawMessage) (contract.C
 			return contract.Command{}, invalid
 		}
 	}
+	id := t.requestID(actor, fields)
+	return contract.Command{Actor: actor, Op: t.Op, Key: id, Fields: fields}, nil
+}
+
+func (t tool) requestID(actor string, fields map[string]string) string {
 	id := fields["requestId"]
 	delete(fields, "requestId")
-	if id == "" {
-		id = key(actor, t.Op, fields)
+	if id != "" {
+		return id
 	}
-	return contract.Command{Actor: actor, Op: t.Op, Key: id, Fields: fields}, nil
+	if t.freshRequest() {
+		return key(actor, t.Op+rand.Text(), fields)
+	}
+	return key(actor, t.Op, fields)
 }
 
 func field(name string, raw json.RawMessage) (string, bool) {

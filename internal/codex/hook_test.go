@@ -24,7 +24,7 @@ func TestNoticeRequiresExactEnvelope(t *testing.T) {
 	t.Parallel()
 	const id = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	msg := noticePrompt(id)
-	if noticeID(msg) != id {
+	if noticeID(msg) != id || noticeID(priorNotice(id)) != id {
 		t.Fatal("missing service notice")
 	}
 	for _, input := range []string{"AGENT_DESK_NOTICE " + id, msg + " extra", " " + msg} {

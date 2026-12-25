@@ -27,6 +27,9 @@ func open(t *testing.T, schema string) *sql.DB {
 			t.Error(err)
 		}
 	})
+	if schema == Schema {
+		schema += BlockingSchema
+	}
 	if _, err = db.ExecContext(t.Context(), schema); err != nil {
 		t.Fatal(err)
 	}

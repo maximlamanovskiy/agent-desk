@@ -11,10 +11,14 @@ import (
 func TestDisconnect(t *testing.T) {
 	t.Parallel()
 	db := database(t)
-	for id, conn := range map[string]string{"gone": ":pane:2147483647", "live": ":pane:" + strconv.Itoa(os.Getpid()), "unknown": "launch:pending"} {
+	live := ":pane:" + strconv.Itoa(os.Getpid())
+	for id, conn := range map[string]string{"gone": ":pane:2147483647", "live": live, "reused": live, "unknown": "launch:pending"} {
 		c := event(id, conn, "SessionStart")
 		c.Fields["agent"] = "codex"
 		run(t, db, c)
+	}
+	if _, err := db.ExecContext(t.Context(), "UPDATE desk_connections SET seen='2001-01-01T00:00:00Z' WHERE thread='reused'"); err != nil {
+		t.Fatal(err)
 	}
 	changed, err := Disconnect(t.Context(), db, codex.Adapter{})
 	if err != nil || !changed {

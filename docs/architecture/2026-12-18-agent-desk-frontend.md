@@ -60,3 +60,7 @@ Each profile stores one choice in SQLite because agterm discards overlay cookies
 The authenticated action `POST /v1/actions/setLanguage` accepts a request ID and a language code (`en` or `ru`). The service commits the choice before notifying open panels. The shell and fragments read the same preference. A panel reloads when the response language changes, subject to the existing guard for unsaved edits. A failed save keeps the current page open.
 
 Startup creates the optional single-row table on existing profiles. Earlier binaries ignore it. Verify the default, both switches, a fresh session after restart and rejection of unsupported codes.
+
+## Resources (S1–S5)
+
+Use the authenticated dashboard and existing form protections. List capacity, occupancy, elapsed time, owners, idle warnings and ordered waiters. Users create, change capacity and delete empty resources. Reductions preserve holders. Reject stale deletion of occupied resources on the server. Provide no eviction action. Keep labels bilingual and preserve descriptions and reasons verbatim.

@@ -10,14 +10,17 @@ import (
 
 var uuid = regexp.MustCompile("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
 var allowed = map[string]string{
-	"replace":         "assignmentId expectedRevision cwd stopped",
-	"setLanguage":     "language",
-	"decidePins":      "reference decision",
-	"reconcileLaunch": "operationId outcome reference",
-	"draft":           "questionId expectedRevision draftRevision text",
-	"dismissQuestion": "questionId expectedRevision draftRevision",
-	"answer":          "questionId expectedRevision draftRevision text correction chatCandidate",
-	"archive":         "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
+	"createResource":   "name description limit",
+	"setResourceLimit": "name limit expectedRevision",
+	"deleteResource":   "name expectedRevision",
+	"replace":          "assignmentId expectedRevision cwd stopped",
+	"setLanguage":      "language",
+	"decidePins":       "reference decision",
+	"reconcileLaunch":  "operationId outcome reference",
+	"draft":            "questionId expectedRevision draftRevision text",
+	"dismissQuestion":  "questionId expectedRevision draftRevision",
+	"answer":           "questionId expectedRevision draftRevision text correction chatCandidate",
+	"archive":          "topicId expectedRevision", "restore": "topicId expectedRevision", "archiveResolved": "",
 	"grant": "dispatcherId workerId mode assignmentId", "pin": "dispatcherId workerId", "detach": "dispatcherId workerId",
 	"amend": "assignmentId expectedRevision task criterion constraints note", "cancel": "assignmentId expectedRevision note", "transfer": "assignmentId expectedRevision workerId",
 	"previewCleanup": "days", "cleanup": "previewId", "retention": "days",
@@ -100,6 +103,7 @@ func failure(w http.ResponseWriter, err error, key string) {
 		message string
 	}
 	reasons := map[string]issue{
+		"capacity_reached":      {422, "Wait until the resource has no holders or queued requests."},
 		"invalid_language":      {422, "Choose English or Russian."},
 		"invalid_name":          {422, "Enter a single line of 1 to 128 characters."},
 		"target_required":       {422, "Open the panel in the target window and try launching again."},

@@ -33,6 +33,9 @@ func insert(ctx context.Context, tx *sql.Tx, subject string, result contract.Res
 		return nil
 	}
 	object, _ := result["questionId"].(string)
+	if subject == "resourceDone" {
+		object, _ = result["jobResult"].(string)
+	}
 	if id, ok := result["assignmentId"].(string); ok && id != "" {
 		object = id
 	}

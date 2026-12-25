@@ -61,7 +61,7 @@ function highlight(){
  if(a.dataset.id){
  const treeCursor=new URLSearchParams(location.search).get("treeCursor");if(treeCursor)u.searchParams.set("treeCursor",treeCursor)
  if(session===a.dataset.id)a.setAttribute("aria-current","true")
- if(section()!=="settings")u.searchParams.set("section",section())
+ if(!["settings","resources"].includes(section()))u.searchParams.set("section",section())
  }
  for(const field of ["host","target"])if(context.has(field))u.searchParams.set(field,context.get(field))
  a.href=u.href
@@ -296,6 +296,9 @@ async function statusCheck(attempt=0){
  else load()
  }catch{warn(tr("Disconnected. Check the launch in Sessions.","Нет связи. Проверьте запуск в сессиях."))}
 }
+setInterval(()=>{
+ if(csrf&&section()==="resources"&&!document.hidden&&!screenNode.querySelector("form:focus-within")&&!dirty.size&&!writes)load()
+},10000)
 start()
 
 async function refreshQuestion(card,xhr){

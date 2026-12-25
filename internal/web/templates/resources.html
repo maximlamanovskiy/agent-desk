@@ -1,0 +1,53 @@
+{{define "resources"}}
+<p>{{tr "Limits apply across projects on this machine. Lowering a limit lets current work finish."}}</p>
+<details class="card" id="new-resource" {{if not .resources}}open{{end}}>
+<summary>{{tr "Create resource"}}</summary>
+<form hx-post="/v1/actions/createResource">
+<label>{{tr "Name"}}<input type="text" name="name" required pattern="[a-z][a-z0-9_\-]{0,63}" maxlength="64" aria-describedby="resource-name-help"></label>
+<small id="resource-name-help">{{tr "Start with a lowercase Latin letter. Use lowercase letters, digits, hyphens and underscores. Existing names keep their settings."}}</small>
+<label>{{tr "Description (up to 256 characters)"}}<textarea name="description" rows="2" required></textarea></label>
+<div class="answer-actions">
+<label>{{tr "Limit"}} <input type="number" name="limit" value="1" min="1" max="2147483647" required></label>
+<button class="primary">{{tr "Create resource"}}</button>
+</div></form></details>
+{{range .resources}}
+<article class="card">
+<div class="row"><h2>{{.name}}</h2>
+<span class="tag {{if ge .used .limit}}t1{{else}}ok{{end}}">{{tr "In use"}} {{.used}} / {{.limit}}</span></div>
+<p>{{.description}}</p>
+{{if .used}}
+<h3>{{tr "Holders"}}</h3>
+{{range .claims}}{{if ne .kind "wait"}}
+<div class="entry">
+<span class="tag">{{if eq .kind "manual"}}{{tr "Manual hold"}}{{else}}{{tr "Running"}}{{end}}</span>
+{{if .idle}}<span class="tag t1">{{tr "Prolonged inactivity"}}</span>{{end}}
+{{template "resourceClaim" .}}
+</div>
+{{end}}{{end}}
+{{end}}
+{{if and .claims (gt (len .claims) .used)}}
+<h3>{{tr "Queue"}}</h3>
+<ol>{{range .claims}}{{if eq .kind "wait"}}<li>{{template "resourceClaim" .}}</li>{{end}}{{end}}</ol>
+{{end}}
+<div class="row">
+<form class="answer-actions" hx-post="/v1/actions/setResourceLimit">
+<input type="hidden" name="expectedRevision" value="{{.revision}}">
+<input type="hidden" name="name" value="{{.name}}">
+<label>{{tr "Limit"}} <input type="number" name="limit" value="{{.limit}}" min="1" max="2147483647" required></label>
+<button>{{tr "Save limit"}}</button>
+</form>
+{{if not .claims}}
+<form hx-post="/v1/actions/deleteResource">
+<input type="hidden" name="expectedRevision" value="{{.revision}}">
+<input type="hidden" name="name" value="{{.name}}">
+<button class="danger">{{tr "Delete resource"}}</button>
+</form>
+{{end}}
+</div></article>
+{{else}}<p>{{tr "No resources yet."}}</p>{{end}}
+{{end}}
+
+{{define "resourceClaim"}}
+<a href="?section=sessions&sessionId={{.owner}}" title="{{.owner}}">{{.title}}</a> <time>{{elapsed .seconds}}</time>
+{{with .reason}}<p>{{.}}</p>{{end}}
+{{end}}

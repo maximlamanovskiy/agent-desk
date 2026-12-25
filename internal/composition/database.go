@@ -4,6 +4,7 @@ import (
 	"agent-desk/internal/assignments"
 	"agent-desk/internal/messaging"
 	"agent-desk/internal/questions"
+	"agent-desk/internal/resources"
 	"agent-desk/internal/sessions"
 	"agent-desk/internal/storage"
 	"context"
@@ -66,7 +67,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if version > 2 {
 		return fmt.Errorf("unsupported schema %d", version)
 	}
-	for _, s := range []string{schema, assignments.Schema, questions.Schema, messaging.Schema, sessions.Schema, sessions.TabSchema, storage.Schema, storage.LanguageSchema, "PRAGMA user_version=2"} {
+	for _, s := range []string{schema, assignments.Schema, questions.Schema, questions.BlockingSchema, messaging.Schema, sessions.Schema, sessions.GenerationIndex, sessions.TabSchema, storage.Schema, storage.LanguageSchema, resources.Schema, resources.ClaimsSchema, resources.ClaimIndex, resources.JobsSchema, "PRAGMA user_version=2"} {
 		if _, e = tx.ExecContext(ctx, s); e != nil {
 			return e
 		}

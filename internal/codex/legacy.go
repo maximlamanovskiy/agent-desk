@@ -14,6 +14,10 @@ var aliases = map[string]string{
 }
 
 func normalize(p parameters) (parameters, error) {
+	switch p.Name {
+	case "list_resources", "create_resource", "acquire_resource", "release_resource":
+		return p, nil
+	}
 	fields := map[string]json.RawMessage{}
 	legacy := false
 	for name, value := range p.Args {

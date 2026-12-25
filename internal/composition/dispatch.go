@@ -15,8 +15,8 @@ func (d *Desk) dispatch(ctx context.Context, tx *sql.Tx, c contract.Command) (co
 	switch c.Op {
 	case "promoteDispatcher", "ownership", "independent", "requestPins", "decidePins":
 		return d.role(ctx, tx, c)
-	case "status":
-		return contract.Result{"version": "1", "available": true}, nil
+	case "resources", "createResource", "setResourceLimit", "deleteResource", "resourceRun", "resourceDone", "acquireResource", "releaseResource":
+		return d.resource(ctx, tx, c)
 
 	case "assignments", "grant", "pin", "detach", "assign", "resume", "replace", "report", "transfer", "amend", "cancel", "review", "continue":
 		return d.assignment(ctx, tx, c)

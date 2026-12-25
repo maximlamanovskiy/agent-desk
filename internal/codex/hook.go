@@ -31,7 +31,7 @@ type hookEvent struct {
 	CWD    string `json:"cwd"`
 }
 
-const guidance = "Use $agent-desk:agent-questions for ordinary non-sensitive user decisions. Keep secrets and permission prompts out of Agent Desk. For Agent Desk dispatcher or worker tasks, use $agent-desk:dispatcher. Check pending at startup and on AGENT_DESK_NOTICE. Only delegate with authorization. Omit requestId for automatic generation."
+const guidance = "Use $agent-desk:agent-questions for ordinary non-sensitive user decisions. Keep secrets and permission prompts out of Agent Desk. For Agent Desk dispatcher or worker tasks, use $agent-desk:dispatcher. Check pending at startup and on AGENT_DESK_NOTICE. Only delegate with authorization. Omit requestId for automatic generation. Call list_resources at startup. Follow $agent-desk:resources for shared resources and resourceDone notices. Run local tests with agent-desk run --resource tests -- COMMAND across all projects. Reuse an equivalent existing resource name if present."
 
 func HookWithLocation(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error), location host.Location) error {
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, maxInput+1))
@@ -84,16 +84,25 @@ func classifyPrompt(e hookEvent, fields map[string]string) {
 
 func noticeID(prompt string) string {
 	parts := strings.SplitN(prompt, " ", 3)
-	if len(parts) == 3 && len(parts[1]) == 26 && prompt == noticePrompt(parts[1]) {
+	if len(parts) == 3 && len(parts[1]) == 26 && (prompt == noticePrompt(parts[1]) || prompt == priorNotice(parts[1])) {
 		return parts[1]
 	}
 	return ""
 }
 
+func priorNotice(id string) string {
+	return "AGENT_DESK_NOTICE " + id + " · Read pending via MCP. Follow $agent-desk:dispatcher for assignments or $agent-desk:agent-questions for answers. " +
+		"Check current state and take the next authorized step now, even on redelivery. Skip completed steps. Acknowledge only this ID after processing. Continue without a receipt reply."
+}
+
+func connectionID(location host.Location) string {
+	return os.Getenv("AGENT_DESK_OPERATION_ID") + ":" + location.Surface + ":" + strconv.Itoa(os.Getppid())
+}
+
 func connection(location host.Location) map[string]string {
 	return map[string]string{
 		"agent":        Adapter{}.ID(),
-		"connectionId": os.Getenv("AGENT_DESK_OPERATION_ID") + ":" + location.Surface + ":" + strconv.Itoa(os.Getppid()),
+		"connectionId": connectionID(location),
 		"launchId":     proof(),
 		"host":         location.Host,
 		"hostRef":      location.Reference,

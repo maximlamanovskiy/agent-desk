@@ -35,7 +35,7 @@ linux-dist: linux
 
 integration:
 	$(GO) build -o bin/integration/agent-desk ./cmd/agent-desk
-	AGENT_DESK_TEST_BINARY="$(CURDIR)/bin/integration/agent-desk" $(GO) test -vet=off -count=1 -timeout=90s -run '^TestAssignmentAcrossRestart$$' -v ./cmd/agent-desk
+	AGENT_DESK_TEST_BINARY="$(CURDIR)/bin/integration/agent-desk" $(GO) test -vet=off -count=1 -timeout=90s -run '^(TestAssignmentAcrossRestart|TestResourcesAcrossRestart|TestResourceSupervisor)$$' -v ./cmd/agent-desk
 
 terminal:
 	AGENT_DESK_TEST_TERMINAL=1 $(GO) test -count=1 -timeout=90s -v ./internal/codexprobe

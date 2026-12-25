@@ -36,6 +36,7 @@
 <a href="?section=questions">{{tr "Questions"}}</a>
 <a href="?section=assignments">{{tr "Assignments"}}</a>
 <a href="?section=history">{{tr "History"}}</a>
+<a href="?section=resources">{{tr "Resources"}}</a>
 <a href="?section=settings">{{tr "Settings"}}</a>
 </nav></header>
 <div class="wrap" data-section="{{.section}}" data-session="{{.filter.sessionId}}">
@@ -43,6 +44,7 @@
 {{if eq .section "history"}}<nav><a href="?section=history&archived=false&sessionId={{.filter.sessionId}}">{{tr "Resolved"}}</a><a href="?section=history&archived=true&sessionId={{.filter.sessionId}}">{{tr "Archive"}}</a></nav>{{end}}
 {{if eq .section "sessions"}}{{template "sessions" .}}{{end}}
 {{if eq .section "settings"}}{{template "settings" .}}{{end}}
+{{if eq .section "resources"}}{{template "resources" .}}{{end}}
 {{if or (eq .section "questions") (eq .section "history")}}{{template "questions" .}}{{end}}
 {{if or (eq .section "assignments") (eq .section "sessions")}}{{template "assignments" .}}{{end}}
 {{if .cursor}}<a class="next" data-cursor="{{.cursor}}" href="?section={{.section}}&cursor={{.cursor}}">{{tr "Next →"}}</a>{{end}}
@@ -65,6 +67,7 @@
 {{else if eq .op "decidePins"}}{{if .declined}}{{tr "Request declined."}}{{else}}{{tr "Sessions pinned"}} — {{.pinned}}{{end}}
 {{else if eq .op "dismissQuestion"}}{{tr "Question closed. You can find it in History."}}
 {{else if eq .op "draft"}}{{tr "Draft saved."}}
+{{else if eq .op "createResource"}}{{.name}} · {{tr "Limit"}} {{.limit}} · {{.description}}
 {{else if eq .op "answer"}}{{tr "Sent. The agent has not processed the answer yet."}}
 {{else}}{{tr "Changes saved."}}{{end}}
 </div>{{end}}

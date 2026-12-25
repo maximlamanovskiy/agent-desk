@@ -31,11 +31,15 @@ func (s socket) call(ctx context.Context, c contract.Command) (contract.Result, 
 		return nil, contract.Fail("unavailable")
 	}
 	defer conn.Close()
-	if e = conn.SetDeadline(time.Now().Add(8 * time.Second)); e != nil {
+	deadline := time.Now().Add(8 * time.Second)
+	if end, ok := ctx.Deadline(); ok && end.Before(deadline) {
+		deadline = end
+	}
+	if e = conn.SetDeadline(deadline); e != nil {
 		return nil, e
 	}
 	if e = json.NewEncoder(conn).Encode(c); e != nil {
-		return nil, e
+		return nil, contract.Fail("unavailable")
 	}
 	var r reply
 	d := json.NewDecoder(conn)

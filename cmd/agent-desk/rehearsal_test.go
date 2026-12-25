@@ -238,6 +238,11 @@ func (r *rehearsal) command(ctx context.Context, op string) *exec.Cmd {
 }
 
 func (r *rehearsal) start() func() {
+	jobs, err := resourceRoot(r.root)
+	if err != nil {
+		r.Fatal(err)
+	}
+	r.Cleanup(func() { _ = os.RemoveAll(jobs) })
 	r.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := r.command(ctx, "serve")

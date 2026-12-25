@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 
+	"golang.org/x/sys/unix"
 	"sync"
 	"time"
 )
@@ -44,7 +45,11 @@ func serve(ctx context.Context, dir string, s socket) error {
 		return err
 	}
 	defer listener.Close()
-	desk := &composition.Desk{Runtime: runtimeHosts(), RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
+	jobs, err := resourceRoot(dir)
+	if err != nil {
+		return err
+	}
+	desk := &composition.Desk{Profile: jobs, Runtime: runtimeHosts(), RequireConnection: true, DB: db, ReadOnly: os.Getenv("AGENT_DESK_VIEW_ONLY") == "1"}
 	ui := panelServer(desk)
 	desk.Refresh = ui.Refresh
 	h := handler{desk: desk, ui: ui, address: "http://" + listener.Addr().String()}
@@ -75,6 +80,12 @@ func (h handler) start(ctx context.Context, rpc, listener net.Listener) error {
 		if err = messaging.Recover(ctx, db); err != nil {
 			return err
 		}
+		if _, err = sessions.Disconnect(ctx, db, codex.Adapter{}); err != nil {
+			return err
+		}
+		if err = h.desk.ReapResources(ctx); err != nil {
+			return err
+		}
 	}
 	return h.listen(ctx, rpc, listener)
 }
@@ -92,13 +103,19 @@ func stale(path string) error {
 	return os.Remove(path)
 }
 func (h handler) listen(ctx context.Context, rpc, listener net.Listener) error {
+	pipe, err := listenResources(h.desk.Profile)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(pipe)
 	ctx, cancel := context.WithCancel(ctx)
 	server := http.Server{Handler: h.ui, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 12 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
-	finished := make(chan error, 2)
+	finished := make(chan error, 3)
 	var wg sync.WaitGroup
 	defer func() { cancel(); _ = rpc.Close(); _ = server.Close(); wg.Wait() }()
 	wg.Go(func() { finished <- server.Serve(listener) })
 	wg.Go(func() { finished <- h.accept(ctx, rpc) })
+	wg.Go(func() { finished <- h.serveResources(ctx, pipe) })
 	if h.ui.SyncNames {
 		wg.Go(func() { h.ui.WatchNames(ctx, desktop.Host{}.ThreadNames) })
 	}
@@ -187,5 +204,8 @@ func (h handler) checkConnections(ctx context.Context, db *sql.DB) {
 		fmt.Fprintln(os.Stderr, "cannot check session processes")
 	} else if changed {
 		h.ui.Refresh()
+	}
+	if err := h.desk.ReapResources(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot reconcile resources")
 	}
 }

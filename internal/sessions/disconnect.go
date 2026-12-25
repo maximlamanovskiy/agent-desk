@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 )
 
 type connectionProbe interface {
 	ID() string
-	Disconnected(string) bool
+	Disconnected(string, time.Time) bool
 }
 
 func Disconnect(ctx context.Context, db *sql.DB, agent connectionProbe) (bool, error) {
@@ -36,7 +37,7 @@ func Disconnect(ctx context.Context, db *sql.DB, agent connectionProbe) (bool, e
 }
 
 func endedConnections(ctx context.Context, tx *sql.Tx, agent connectionProbe) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT c.rowid,c.connection FROM desk_connections c
+	rows, err := tx.QueryContext(ctx, `SELECT c.rowid,c.connection,c.seen FROM desk_connections c
  WHERE agent=? AND state!='offline' AND generation=(SELECT max(generation)
  FROM desk_connections WHERE agent=c.agent AND thread=c.thread)`, agent.ID())
 	if err != nil {
@@ -46,11 +47,12 @@ func endedConnections(ctx context.Context, tx *sql.Tx, agent connectionProbe) ([
 	var ended []int64
 	for rows.Next() {
 		var row int64
-		var id string
-		if err := rows.Scan(&row, &id); err != nil {
+		var id, stamp string
+		if err := rows.Scan(&row, &id, &stamp); err != nil {
 			return nil, err
 		}
-		if agent.Disconnected(id) {
+		seen, _ := time.Parse(time.RFC3339Nano, stamp)
+		if agent.Disconnected(id, seen) {
 			ended = append(ended, row)
 		}
 	}

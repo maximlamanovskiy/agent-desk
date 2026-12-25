@@ -82,6 +82,10 @@ func (s *Server) populateNames(ctx context.Context, page contract.Result) error 
 	}
 	s.addTitles(names)
 	page["names"] = names
+	for _, claim := range resourceClaims(page) {
+		owner, _ := claim["owner"].(string)
+		claim["title"] = names[owner]
+	}
 	for _, row := range rows(page["sessions"]) {
 		id, _ := row["sessionId"].(string)
 		row["name"] = names[id]
@@ -116,8 +120,19 @@ func rows(v any) []map[string]any {
 	return items
 }
 
+func resourceClaims(page contract.Result) []map[string]any {
+	var claims []map[string]any
+	for _, resource := range rows(page["resources"]) {
+		claims = append(claims, rows(resource["claims"])...)
+	}
+	return claims
+}
+
 func pageNames(page contract.Result) map[string]string {
 	names := threadLabels{}
+	for _, claim := range resourceClaims(page) {
+		names.add(claim["owner"], nil)
+	}
 
 	ids, _ := page["dispatchers"].([]string)
 	for _, id := range ids {

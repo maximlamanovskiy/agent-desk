@@ -17,7 +17,7 @@ func show(ctx context.Context, s socket, args []string) error {
 		section = args[1]
 	}
 	switch section {
-	case "questions", "assignments", "history", "sessions", "settings":
+	case "questions", "assignments", "history", "sessions", "resources", "settings":
 	default:
 		return errors.New("unknown section")
 	}

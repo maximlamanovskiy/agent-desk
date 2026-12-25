@@ -14,6 +14,7 @@ import (
 )
 
 type Desk struct {
+	Profile           string
 	RenameThread      func(context.Context, string, string) error
 	Runtime           sessions.Runtime
 	inputs            inputs
@@ -57,9 +58,7 @@ func (d *Desk) process(ctx context.Context, c contract.Command) (contract.Result
 		return nil, e
 	}
 	if isQuery(c.Op) {
-		r, e := d.dispatch(ctx, tx, c)
-		d.inputs.mark(c, r)
-		return r, e
+		return d.query(ctx, tx, c)
 	}
 	if d.ReadOnly {
 		return nil, contract.Fail("forbidden")
@@ -71,23 +70,29 @@ func (d *Desk) process(ctx context.Context, c contract.Command) (contract.Result
 	if e = tx.Commit(); e != nil {
 		return nil, e
 	}
-	d.refresh(c)
+	d.refresh(c, result)
 	return result, nil
 }
 func (d *Desk) authorize(ctx context.Context, tx *sql.Tx, c contract.Command) error {
-	if !d.RequireConnection || c.Actor == "user" || c.Op == "observe" {
+	if c.Op == "resourceDone" || !d.RequireConnection || c.Actor == "user" || c.Op == "observe" {
 		return nil
+	}
+	if c.Op == "acquireResource" || c.Op == "releaseResource" {
+		return d.checkResourceConnection(ctx, tx, c)
 	}
 	return sessions.Connected(ctx, tx, c.Actor)
 }
-func (d *Desk) refresh(c contract.Command) {
+func (d *Desk) refresh(c contract.Command, result contract.Result) {
+	if c.Op == "resourceRun" && result["changed"] != true {
+		return
+	}
 	if d.Refresh != nil && c.Op != "previewCleanup" {
 		d.Refresh()
 	}
 }
 func isQuery(op string) bool {
 	switch op {
-	case "independent", "ownership", "receipts", "storage", "questions", "assignments", "sessions", "pending", "deliveries", "operation", "check_answers", "status":
+	case "resources", "independent", "ownership", "receipts", "storage", "questions", "assignments", "sessions", "pending", "deliveries", "operation", "check_answers", "status":
 		return true
 	}
 	return false
@@ -112,10 +117,10 @@ func checkFields(c contract.Command) error {
 }
 func (d *Desk) execute(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
 
-	if c.Op == "observe" {
+	switch c.Op {
+	case "observe":
 		return d.observe(ctx, tx, c)
-	}
-	if c.Op == "previewCleanup" {
+	case "previewCleanup", "resourceRun":
 		return d.dispatch(ctx, tx, c)
 	}
 	raw, e := json.Marshal(c)
@@ -176,7 +181,9 @@ func replay(ctx context.Context, tx *sql.Tx, c contract.Command, digest []byte) 
 	var result contract.Result
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.UseNumber()
-	e = decoder.Decode(&result)
+	if e = decoder.Decode(&result); e == nil {
+		e = checkReplay(ctx, tx, c, result)
+	}
 	return result, e
 }
 
@@ -205,4 +212,13 @@ func (d *Desk) observe(ctx context.Context, tx *sql.Tx, c contract.Command) (con
 		return nil, e
 	}
 	return result, storage.Record(ctx, tx, c.Op)
+}
+
+func (d *Desk) query(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result, error) {
+	if c.Op == "status" {
+		return contract.Result{"version": "1", "available": true}, nil
+	}
+	r, e := d.dispatch(ctx, tx, c)
+	d.inputs.mark(c, r)
+	return r, e
 }

@@ -11,6 +11,7 @@ import (
 
 	"agent-desk/internal/codex"
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 )
 
 func TestMain(m *testing.M) {
@@ -20,7 +21,7 @@ func TestMain(m *testing.M) {
 	var err error
 	switch os.Args[1] {
 	case "probe-mcp":
-		err = codex.MCP(context.Background(), receipt)
+		err = codex.MCP(context.Background(), receipt, host.Location{})
 	case "probe-hook":
 		err = recordHook()
 	default:

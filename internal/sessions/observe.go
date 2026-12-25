@@ -133,6 +133,9 @@ func (rt Runtime) updateConnection(ctx context.Context, tx *sql.Tx, c contract.C
 	if err := rt.restoreHost(ctx, tx, c); err != nil {
 		return false, err
 	}
+	if err := rt.replacedConnection(ctx, tx, c); err != nil {
+		return false, err
+	}
 	if err := ensureConnection(ctx, tx, c); err != nil {
 		return false, err
 	}

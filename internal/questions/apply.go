@@ -19,7 +19,14 @@ func Apply(ctx context.Context, tx *sql.Tx, c contract.Command) (contract.Result
 		return nil, contract.Fail("forbidden")
 	}
 	op := operation{c, tx}
-	return op.dispatch(ctx)
+	result, err := op.dispatch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if id, ok := result["questionId"].(string); ok {
+		err = op.updateBlocking(ctx, id)
+	}
+	return result, err
 }
 
 func (op operation) dispatch(ctx context.Context) (contract.Result, error) {

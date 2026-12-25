@@ -15,6 +15,11 @@ const thread = "12345678-1234-1234-1234-123456789abc"
 func TestThreadBoundary(t *testing.T) {
 	t.Parallel()
 	for _, params := range []string{
+		`{"name":"create_resource","_meta":{"threadId":"` + thread + `"},"arguments":{"name":"tests","description":"Tests","limit":3}}`,
+		`{"name":"acquire_resource","_meta":{"threadId":"` + thread + `"},"arguments":{"executor_name":"tests","reason":"Check"}}`,
+		`{"name":"release_resource","_meta":{"threadId":"` + thread + `"},"arguments":{"name":"tests","hold":"h","actor":"other"}}`,
+		`{"name":"setResourceLimit","_meta":{"threadId":"` + thread + `"},"arguments":{"name":"tests","limit":2}}`,
+		`{"name":"deleteResource","_meta":{"threadId":"` + thread + `"},"arguments":{"name":"tests"}}`,
 		`{"name":"request_independent_pins","_meta":{"threadId":"` + thread + `"},"arguments":{"snapshot":"s","batchId":"b","dispatcherId":"other"}}`,
 		`{"name":"request_independent_pins","_meta":{"threadId":"` + thread + `"},"arguments":{"snapshot":"s","batchId":"b","actor":"user"}}`,
 		`{"name":"decidePins","_meta":{"threadId":"` + thread + `"},"arguments":{"reference":"r","decision":"pin"}}`,
@@ -31,6 +36,50 @@ func TestThreadBoundary(t *testing.T) {
 			t.Fatalf("expected rejection %v", r)
 		}
 	}
+}
+
+func TestResourceRequestIDs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, op, field string
+		fresh           bool
+	}{
+		{"create_resource", "createResource", "description", true},
+		{"acquire_resource", "acquireResource", "reason", true},
+		{"release_resource", "releaseResource", "hold", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := parameters{Name: tc.name, Args: map[string]json.RawMessage{
+				"name": json.RawMessage(`"tests"`), tc.field: json.RawMessage(`"sample"`),
+			}}
+			p.Meta.Thread = thread
+			first := resourceCommand(t, p)
+			if first.Op != tc.op || first.Actor != thread || first.Fields[tc.field] != "sample" || len(first.Fields) != 2 {
+				t.Fatalf("unexpected resource command %v", first)
+			}
+			if changed := first.Key != resourceCommand(t, p).Key; changed != tc.fresh {
+				t.Fatal("unexpected automatic request ID reuse")
+			}
+			p.Args["requestId"] = json.RawMessage(`"` + thread + `"`)
+			if got := resourceCommand(t, p).Key; got != thread {
+				t.Fatalf("explicit request ID lost: %s", got)
+			}
+		})
+	}
+}
+
+func resourceCommand(t *testing.T, p parameters) contract.Command {
+	t.Helper()
+	var cmd contract.Command
+	call := func(_ context.Context, c contract.Command) (contract.Result, error) {
+		cmd = c
+		return contract.Result{}, nil
+	}
+	if result := invoke(t.Context(), call, p); result["isError"] != false {
+		t.Fatal(result)
+	}
+	return cmd
 }
 
 func TestMCPRetry(t *testing.T) {

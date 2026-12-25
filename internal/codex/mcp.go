@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-desk/internal/contract"
+	"agent-desk/internal/host"
 )
 
 type request struct {
@@ -28,8 +29,17 @@ type parameters struct {
 	Args map[string]json.RawMessage `json:"arguments"`
 }
 
-func MCP(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error)) error {
-	return serve(ctx, call, os.Stdin, os.Stdout)
+func MCP(ctx context.Context, call func(context.Context, contract.Command) (contract.Result, error), location host.Location) error {
+	return serve(ctx, boundCaller(call, connectionID(location)), os.Stdin, os.Stdout)
+}
+
+func boundCaller(call caller, id string) caller {
+	return func(ctx context.Context, c contract.Command) (contract.Result, error) {
+		if c.Op == "acquireResource" || c.Op == "releaseResource" {
+			c.Fields["connectionId"] = id
+		}
+		return call(ctx, c)
+	}
 }
 
 func serve(ctx context.Context, call caller, in io.Reader, out io.Writer) error {

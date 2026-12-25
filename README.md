@@ -36,7 +36,7 @@ codex plugin add agent-desk@agent-desk-local
 
 Codex can save a path that includes a version number. To keep the marketplace available after upgrades, run `echo "$(brew --prefix agent-desk)/libexec"`. In `~/.codex/config.toml`, set `source` under `[marketplaces.agent-desk-local]` to the absolute path that the command prints.
 
-At the start of each session, the plugin reminds the agent how to ask questions and manage assignments. You can omit `requestId` from MCP calls. If you retry a call with the same arguments, Agent Desk generates the same UUID.
+At the start of each session, the plugin reminds the agent how to ask questions and manage assignments. You can omit `requestId` from MCP calls. For most tools, retries with identical arguments generate the same UUID. For `create_resource` and `acquire_resource`, each omitted ID starts a fresh attempt. To replay either operation, supply the same UUID from the first call onward.
 
 The service checks Codex processes every 30 seconds. If a process exits without a `SessionEnd` event, the service marks the connection as offline and keeps the assignment history.
 
@@ -172,3 +172,22 @@ Before switching the live system, obtain separate approval, verify startup in th
 ## License
 
 Agent Desk is available under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the distribution terms of bundled components.
+
+## Coordinate local work
+
+Open **Resources** with `agent-desk open resources`. Create `tests` with a description and a limit such as 2. All projects that use the same local service share that limit. The dashboard shows holders, elapsed time and queued sessions in order. A lower limit leaves current work running. Delete a resource only when it has no holders or waiters.
+
+In a connected Codex session with `CODEX_THREAD_ID`, choose one of these commands.
+
+```sh
+agent-desk run --resource tests -- make test
+agent-desk run --resource tests --wait --wait-timeout 30m -- make test
+```
+
+The first command returns exit code 75 if busy. Otherwise it forwards the command's output and exit status. The second runs in the background without interactive input. The timeout covers waiting only and defaults to 30 minutes. The CLI returns the job ID, waiter PID, private output and result paths and `notificationEnabled`. This flag reports the configured route. If false, use immediate mode when you need a result in the current turn. A detached job can still run, but it will not wake the session automatically. To cancel a pending request, verify the waiter PID and send SIGTERM to that waiter. A completion notice identifies the job and outcome when the Codex queue is enabled. Keep the paths if delivery is disabled or fails. The files live in a private per-profile directory under `/tmp` and may disappear during system cleanup. Use background mode only for commands whose output is safe to save.
+
+The CLI exchanges admission and completion metadata over private named pipes. It needs no write access to the profile or access to the service socket. Commands keep the caller’s permissions. Update the service and CLI together after current jobs finish.
+
+Limits depend on cooperation. Direct commands bypass them. When the service is unreachable, commands proceed without limits, including pending commands. Reconnection cannot retroactively count those runs. A busy response or missing resource never authorizes a fallback. A separate local supervisor holds an advisory lock until the direct command exits. The command and its descendants do not inherit that lock. Killing the supervisor itself can release the place early.
+
+The plugin provides `list_resources`, `create_resource`, `acquire_resource` and `release_resource`. Agents can create a resource with one place. Only dashboard users can change limits. For multi-step work, keep the manual hold ID and release it after the last action. Questions and idle turns preserve the hold. After five idle minutes or five minutes waiting for a blocking question, the dashboard shows a warning. A session end or a new connection generation invalidates the old hold. The service checks for dead connection processes every 30 seconds. After reconnecting, confirm ownership with a fresh acquisition. See the [resource skill](plugins/agent-desk/skills/resources/SKILL.md).
